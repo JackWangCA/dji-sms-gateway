@@ -22,7 +22,7 @@ LOGIN_HTML = """<!DOCTYPE html>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Texts">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=__VERSION__">
 <meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1A1918" media="(prefers-color-scheme: dark)">
 <link rel="preload" href="fonts/serif-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -47,7 +47,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .err{color:var(--bad);font-size:15px;margin:12px 0 0}
 .foot{font-size:14px;color:var(--muted);margin-top:40px}
 </style></head><body><main>
-<img src="icon-180.png" alt="">
+<img src="icon-180.png?v=__VERSION__" alt="">
 <h1>Texts</h1><p class="sub">Sign in to read the texts arriving at your DJI dongle.</p>
 <form method="post" action="login">
 <label for="pw">Password</label>
@@ -63,7 +63,9 @@ const STATIC = ["manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-51
                 "fonts/serif-latin.woff2", "fonts/sans-latin.woff2"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(STATIC)).then(() => self.skipWaiting()));
+  // cache: "reload" skips the browser's HTTP cache, so a new version never re-caches old files
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(STATIC.map(u => new Request(u, {cache: "reload"}))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(
@@ -166,10 +168,10 @@ self.addEventListener("notificationclick", e => {
 
 def manifest():
     return {
-        "name": "Texts · smsgate", "short_name": "Texts", "id": "./", "start_url": "./", "scope": "./",
+        "name": "Texts", "short_name": "Texts", "id": "./", "start_url": "./", "scope": "./",
         "display": "standalone", "background_color": "#FAF9F5", "theme_color": "#FAF9F5",
-        "icons": [{"src": f"icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
-                  for s in (192, 512)] + [{"src": "icon-512.png", "sizes": "512x512", "type": "image/png",
+        "icons": [{"src": f"icon-{s}.png?v={__version__}", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
+                  for s in (192, 512)] + [{"src": f"icon-512.png?v={__version__}", "sizes": "512x512", "type": "image/png",
                                            "purpose": "maskable"}],
     }
 
@@ -306,7 +308,7 @@ def make_handler(gw):
                     return self.send(200, data, "font/woff2", {"Cache-Control": "public, max-age=31536000, immutable"})
                 if method == "GET" and rel in ("icon-180.png", "icon-192.png", "icon-512.png"):
                     size = int(rel[5:-4])
-                    return self.send(200, icons.icon(size), "image/png", {"Cache-Control": "public, max-age=604800"})
+                    return self.send(200, icons.icon(size), "image/png", {"Cache-Control": "no-cache"})   # icon changes between versions
                 if method == "GET" and rel == "manifest.webmanifest":
                     return self.send(200, json.dumps(manifest()), "application/manifest+json")
                 if method == "GET" and rel == "sw.js":

@@ -16,7 +16,7 @@ fi
 
 echo "== Installing system packages"
 apt-get update -qq
-apt-get install -y -qq python3 python3-venv python3-pip python3-usb sqlite3 curl >/dev/null
+apt-get install -y -qq python3 python3-venv python3-pip python3-usb python3-cryptography sqlite3 curl >/dev/null
 
 if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
   echo "smsgate needs Python 3.11 or newer (Raspberry Pi OS Bookworm or later)."
@@ -30,7 +30,7 @@ if [ -z "$VERSION" ]; then
 fi
 
 echo "== Installing smsgate $VERSION into $VENV"
-# --system-site-packages: reuse Debian's python3-usb (only needed for a dongle in factory DJI mode)
+# --system-site-packages: reuse Debian's python3-cryptography (push) and python3-usb (factory DJI mode)
 [ -x "$VENV/bin/python" ] || python3 -m venv --system-site-packages "$VENV"
 "$VENV/bin/pip" install --quiet --upgrade --disable-pip-version-check \
   "https://github.com/$REPO/archive/refs/tags/$VERSION.tar.gz"

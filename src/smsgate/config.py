@@ -20,6 +20,11 @@ DEFAULTS = {
         "port": "/dev/dongle-at",  # "usb" = raw USB via pyusb (macOS)
         "poll_seconds": 10,
         "delete_after_saving": True,
+        "allow_sending": True,
+        "max_sends_per_hour": 20,
+    },
+    "access": {
+        "tailscale": "none",       # "serve" (your tailnet only), "funnel" (public internet) or "none"
     },
     "storage": {"db": "/var/lib/smsgate/sms.db"},
     "notify": {"ntfy_url": ""},

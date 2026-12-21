@@ -171,17 +171,50 @@ class Modem:
         buf, end = b"", time.time() + timeout
         while time.time() < end:
             buf += self.port.read(0.3)
-            m = FINAL.search(buf.decode(errors="replace"))
+            text = buf.decode(errors="replace")
+            m = FINAL.search(text)
             if m:
                 break
         else:
             raise ATError(f"timeout waiting for reply to {command}")
-        lines = [l.strip() for l in buf.decode(errors="replace").splitlines() if l.strip()]
+        lines = [l.strip() for l in text[:m.start()].splitlines() if l.strip()]
         lines = [l for l in lines if l != command]
-        final = lines.pop() if lines else ""
+        for extra in text[m.end():].splitlines():      # notifications after the result
+            if extra.strip():
+                self.urcs.append(extra.strip())
+        final = m.group(1)
         if final != "OK" and check:
             raise ATError(f"{command} -> {final}")
         return lines
+
+    def send_pdu(self, length, pdu, timeout=60.0):
+        """AT+CMGS in PDU mode. Returns the message reference."""
+        self._drain()
+        self.port.write(f"AT+CMGS={length}\r".encode())
+        buf, end = b"", time.time() + 10
+        while time.time() < end:
+            buf += self.port.read(0.3)
+            if b">" in buf:
+                break
+            if b"ERROR" in buf:
+                raise ATError("send refused: " + buf.decode(errors="replace").strip())
+        else:
+            self.port.write(b"\x1b")
+            raise ATError("modem did not ask for the message")
+        self.port.write(pdu.encode() + b"\x1a")
+        buf, end = b"", time.time() + timeout
+        while time.time() < end:
+            buf += self.port.read(0.5)
+            text = buf.decode(errors="replace")
+            m = FINAL.search(text)
+            if m:
+                break
+        else:
+            raise ATError("timed out waiting for the network to accept the text")
+        if m.group(1) != "OK":
+            raise ATError(f"network refused the text: {m.group(1)}")
+        ref = re.search(r"\+CMGS:\s*(\d+)", text)
+        return int(ref.group(1)) if ref else None
 
     def query(self, command, prefix=None, timeout=5.0):
         """First response line starting with prefix (default: '+CMD:'), value part only."""
@@ -349,4 +382,104 @@ def list_pdus(m, storage):
                 d = dict(sender="?", sent_utc=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
                          text=f"[undecodable PDU: {e}] {pdu}", ref=None, part=None, total=None)
             out.append((idx, d))
+    return out
+
+
+# ---------------------------------------------------------------- SMS PDU encoding (sending)
+_GSM7_REV = {c: i for i, c in enumerate(GSM7) if i != 0x1B}
+_GSM7_EXT_REV = {v: k for k, v in GSM7_EXT.items()}
+MAX_PARTS = 10
+
+
+def _gsm7_chars(text):
+    """Per-character septet lists, or None if the text needs UCS2."""
+    out = []
+    for ch in text:
+        if ch in _GSM7_REV:
+            out.append([_GSM7_REV[ch]])
+        elif ch in _GSM7_EXT_REV:
+            out.append([0x1B, _GSM7_EXT_REV[ch]])
+        else:
+            return None
+    return out
+
+
+def _pack7(septets, fill_bits=0):
+    acc, n = 0, fill_bits
+    for s in septets:
+        acc |= s << n
+        n += 7
+    return acc.to_bytes((n + 7) // 8, "little") if n else b""
+
+
+def _address(number):
+    number = number.strip()
+    digits = re.sub(r"\D", "", number)
+    if not 3 <= len(digits) <= 20:
+        raise ValueError("phone number must have 3-20 digits")
+    padded = digits + ("F" if len(digits) % 2 else "")
+    swapped = "".join(padded[i + 1] + padded[i] for i in range(0, len(padded), 2))
+    return f"{len(digits):02X}{'91' if number.startswith('+') else '81'}{swapped}"
+
+
+def split_message(text):
+    """-> (encoding, parts). encoding 'gsm7' (parts = septet lists) or 'ucs2' (parts = bytes)."""
+    chars = _gsm7_chars(text)
+    if chars is not None:
+        total = sum(len(c) for c in chars)
+        if total <= 160:
+            return "gsm7", [[s for c in chars for s in c]]
+        parts, cur = [], []
+        for c in chars:
+            if len(cur) + len(c) > 153:
+                parts.append(cur)
+                cur = []
+            cur += c
+        parts.append(cur)
+        return "gsm7", parts
+    data = text.encode("utf-16-be")
+    units = [data[i:i + 2] for i in range(0, len(data), 2)]
+    if len(units) <= 70:
+        return "ucs2", [data]
+    parts, cur = [], []
+    for u in units:
+        if len(cur) == 67 or (len(cur) == 66 and 0xD8 <= u[0] <= 0xDB):   # keep emoji pairs together
+            parts.append(b"".join(cur))
+            cur = []
+        cur.append(u)
+    parts.append(b"".join(cur))
+    return "ucs2", parts
+
+
+def segments(text):
+    """How many SMS parts a text needs (for the composer counter)."""
+    return len(split_message(text)[1])
+
+
+def encode_submit(number, text, ref=None):
+    """SMS-SUBMIT PDUs for AT+CMGS: list of (tpdu_length, pdu_hex)."""
+    import random
+    if not text:
+        raise ValueError("empty message")
+    enc, parts = split_message(text)
+    if len(parts) > MAX_PARTS:
+        raise ValueError(f"message too long ({len(parts)} parts; limit {MAX_PARTS})")
+    da = _address(number)
+    ref = random.randint(0, 255) if ref is None else ref
+    multi = len(parts) > 1
+    out = []
+    for i, part in enumerate(parts, 1):
+        udh = bytes([5, 0, 3, ref, len(parts), i]) if multi else b""
+        if enc == "gsm7":
+            if multi:
+                ud = udh + _pack7(part, fill_bits=1)   # 48 header bits + 1 fill = 7 septets
+                udl = 7 + len(part)
+            else:
+                ud, udl = _pack7(part), len(part)
+            dcs = "00"
+        else:
+            ud, udl, dcs = udh + part, len(udh) + len(part), "08"
+        first = 0x11 | (0x40 if multi else 0)          # SMS-SUBMIT, relative validity period
+        pdu = f"00{first:02X}00{da}00{dcs}AA{udl:02X}{ud.hex().upper()}"
+        out.append(((len(pdu) - 2) // 2, pdu))
     return out

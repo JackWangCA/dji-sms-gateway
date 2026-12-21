@@ -80,6 +80,9 @@ def local_url(cfg, path=""):
 
 def public_urls(cfg):
     w = cfg["web"]
+    ts_url = cfg.get("access", {}).get("url")
+    if ts_url:
+        return [ts_url]
     if w["listen"] in ("127.0.0.1", "::1"):
         return [f"(behind your reverse proxy) -> http://127.0.0.1:{w['port']}{w['base_path']}"]
     return [f"http://{socket.gethostname()}.local:{w['port']}{w['base_path']}"]
@@ -134,11 +137,11 @@ def cmd_setup(a):
     cfg = C.load()
     print(f"smsgate {__version__} setup{' (first run)' if first_time else ' (updating settings)'}\n")
 
-    print("1/5  Mobile-data safeguards (block cellular network drivers, ModemManager)...")
+    print("1/6  Mobile-data safeguards (block cellular network drivers, ModemManager)...")
     system.install_safeguards()
     gid = system.ensure_user_and_dirs()
 
-    print("\n2/5  Inbox password")
+    print("\n2/6  Inbox password")
     if a.password:
         cfg["web"]["password_hash"] = C.hash_password(a.password)
     elif first_time or not cfg["web"]["password_hash"] or (interactive and yes("Change the password?", False)):
@@ -146,7 +149,7 @@ def cmd_setup(a):
     else:
         print("     keeping the current password")
 
-    print("\n3/5  Web address")
+    print("\n3/6  Web address")
     w = cfg["web"]
     if a.listen:
         w["listen"] = "127.0.0.1" if a.listen == "local" else "0.0.0.0"
@@ -160,7 +163,32 @@ def cmd_setup(a):
                                                            "with other services)", w["base_path"])
                                                        if interactive else w["base_path"]))
 
-    print("\n4/5  Notifications (optional)")
+    print("\n4/6  Phone access over HTTPS (needed for the iPhone app and notifications)")
+    access = cfg.setdefault("access", {})
+    if a.tailscale:
+        access["tailscale"] = a.tailscale
+    elif interactive:
+        print("     a) Tailscale, private: only your devices running Tailscale can open it (recommended)")
+        print("     b) Tailscale Funnel, public: anyone with the link reaches the login page")
+        print("     c) None: home network only, no HTTPS (notifications won't work on iPhone)")
+        cur = {"serve": "a", "funnel": "b"}.get(access.get("tailscale"), "a")
+        access["tailscale"] = {"a": "serve", "b": "funnel"}.get(ask("     Choose a, b or c", cur).lower()[:1], "none")
+    if access.get("tailscale") in ("serve", "funnel"):
+        w["listen"] = "127.0.0.1"           # only reachable through Tailscale
+        from . import tailscale
+        url = tailscale.configure(access["tailscale"], w["port"], w["base_path"], interactive)
+        if url:
+            access["url"] = url
+
+    print("\n5/6  Sending and ntfy (optional)")
+    m = cfg["modem"]
+    if a.no_sending:
+        m["allow_sending"] = False
+    elif interactive:
+        m["allow_sending"] = yes("     Allow sending texts from the app? (roaming texts may cost money)",
+                                 bool(m.get("allow_sending", True)))
+        if m["allow_sending"]:
+            m["max_sends_per_hour"] = int(ask("     Max texts per hour", m.get("max_sends_per_hour", 20)))
     if a.ntfy_url is not None:
         cfg["notify"]["ntfy_url"] = a.ntfy_url
     elif interactive:
@@ -172,7 +200,7 @@ def cmd_setup(a):
     system.install_unit()
     print(f"     saved {C.CONFIG_PATH}")
 
-    print("\n5/5  Dongle")
+    print("\n6/6  Dongle")
     if a.skip_dongle:
         print("     skipped (run `sudo smsgate dongle setup` later)")
     elif dongle.present() is None:
@@ -199,7 +227,7 @@ def cmd_status(a):
         print(f"  service:  {system.service_state()}")
     print(f"  config:   {C.CONFIG_PATH if os.path.exists(C.CONFIG_PATH) else 'not set up (run: sudo smsgate setup)'}")
     for u in public_urls(cfg):
-        print(f"  inbox:    {u}")
+        print(f"  app:      {u}")
     h = healthz(cfg)
     if not h:
         print("  gateway:  not responding")
@@ -251,6 +279,10 @@ def cmd_passwd(a):
     if os.path.exists(db):
         with sqlite3.connect(db) as con:
             con.execute("DELETE FROM sessions")
+            try:
+                con.execute("DELETE FROM settings WHERE key='password_hash'")   # set from the app
+            except sqlite3.OperationalError:
+                pass
     print("Password changed; everyone has been signed out.")
     if service_active():
         service("restart", "smsgate")
@@ -326,6 +358,9 @@ def cmd_uninstall(a):
     if a.restore_dongle:
         from . import dongle
         with_service_stopped(lambda: dongle.revert(C.load()["modem"]["port"]))
+    cfg = C.load()
+    from . import tailscale
+    tailscale.remove(cfg.get("access", {}).get("tailscale"), cfg["web"]["base_path"])
     system.remove_unit()
     system.remove_safeguards()
     if a.purge:
@@ -356,6 +391,8 @@ def main(argv=None):
     s.add_argument("--base-path", help="URL path, e.g. /sms")
     s.add_argument("--ntfy-url")
     s.add_argument("--skip-dongle", action="store_true")
+    s.add_argument("--tailscale", choices=["serve", "funnel", "none"], help="HTTPS phone access via Tailscale")
+    s.add_argument("--no-sending", action="store_true", help="disable sending texts from the app")
     s.set_defaults(fn=cmd_setup)
 
     sub.add_parser("serve", help="run the gateway (used by systemd)").set_defaults(fn=cmd_serve)

@@ -8,7 +8,7 @@ dynamic = ["version"]
 description = "Receive texts on a DJI Cellular Dongle (Quectel) via a Raspberry Pi, with no mobile data"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = ["cryptography>=3.4"]   # Web Push (Debian: python3-cryptography)
 
 [project.optional-dependencies]
 # Only needed off Linux (macOS testing) or for a dongle still in factory DJI mode.

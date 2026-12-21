@@ -1,0 +1,155 @@
+"""Unit tests: python -m unittest discover -s tests"""
+import base64
+import json
+import os
+import sqlite3
+import tempfile
+import unittest
+
+from smsgate import modem as M
+from smsgate import push as P
+from smsgate import store as ST
+
+
+def decode_submit(pdu):
+    """Test-only SMS-SUBMIT decoder (inverse of encode_submit)."""
+    b = bytes.fromhex(pdu)
+    p = 1 + b[0]
+    first = b[p]; p += 1
+    p += 1                                   # message reference
+    alen, atype = b[p], b[p + 1]; p += 2
+    p += (alen + 1) // 2
+    p += 1                                   # PID
+    dcs = b[p]; p += 1
+    if first & 0x18 == 0x10:
+        p += 1                               # relative validity period
+    udl = b[p]; p += 1
+    ud = b[p:]
+    hdr = (ud[0] + 1) if first & 0x40 else 0
+    info = (ud[3], ud[4], ud[5]) if hdr else None
+    if dcs == 0x08:
+        return ud[hdr:udl].decode("utf-16-be"), info
+    hchars = (hdr * 8 + 6) // 7
+    return M._unpack7(ud, udl - hchars, hchars * 7), info
+
+
+class TestPdu(unittest.TestCase):
+    def test_reference_vector(self):
+        self.assertEqual(M.encode_submit("+46708251358", "hellohello"),
+                         [(23, "0011000B916407281553F80000AA0AE8329BFD4697D9EC37")])
+
+    def roundtrip(self, number, text, parts):
+        pdus = M.encode_submit(number, text, ref=42)
+        self.assertEqual(len(pdus), parts)
+        out = []
+        for i, (length, pdu) in enumerate(pdus, 1):
+            self.assertEqual(length, len(pdu) // 2 - 1)
+            t, info = decode_submit(pdu)
+            if parts > 1:
+                self.assertEqual(info, (42, parts, i))
+            out.append(t)
+        self.assertEqual("".join(out), text)
+
+    def test_gsm_single_and_multipart(self):
+        self.roundtrip("+8613800138000", "Hello [world] {€} ~ ^ | \\", 1)
+        self.roundtrip("10001", "A" * 160, 1)
+        self.roundtrip("10001", "B" * 161, 2)
+        self.roundtrip("10001", "x" * 152 + "€" + "y" * 10, 2)      # escape pair not split
+
+    def test_ucs2(self):
+        self.roundtrip("+8613800138000", "你好，验证码", 1)
+        self.roundtrip("+8613800138000", "中" * 70, 1)
+        self.roundtrip("+8613800138000", "中" * 71, 2)
+        self.roundtrip("+12065550100", "🙂" * 40, 2)                  # surrogate pairs kept whole
+
+    def test_limits(self):
+        with self.assertRaises(ValueError):
+            M.encode_submit("12", "hi")
+        with self.assertRaises(ValueError):
+            M.encode_submit("+123456", "x" * 153 * 11)
+
+    def test_deliver_decoder_still_works(self):
+        d = M.decode_pdu("0891683108200005F0040D91683118000000F00008622112703441230A4F60597DFF0C4E16754C")
+        self.assertEqual(d["text"], "你好，世界")
+        self.assertEqual(d["sender"], "+8613810000000")
+
+
+@unittest.skipUnless(P.available(), "cryptography not installed")
+class TestPush(unittest.TestCase):
+    def test_rfc8291_vector(self):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        as_priv = ec.derive_private_key(int.from_bytes(P.b64u_dec("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), "big"),
+                                        ec.SECP256R1())
+        body = P.encrypt(b"When I grow up, I want to be a watermelon",
+                         "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+                         "BTBZMqHH6r4Tts7J_aSIgg", _as_private=as_priv, _salt=P.b64u_dec("DGv6ra1nlYgDCS1FRnbzlw"))
+        self.assertEqual(P.b64u(body),
+                         "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6Tlz"
+                         "AC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")
+
+    def test_vapid_jwt_verifies(self):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+        with tempfile.TemporaryDirectory() as d:
+            wp = P.WebPush(os.path.join(d, "k.pem"))
+            self.assertEqual(oct(os.stat(os.path.join(d, "k.pem")).st_mode & 0o777), "0o600")
+            jwt = wp.vapid_jwt("https://web.push.apple.com/QWERTY")
+            head, body, sig = jwt.split(".")
+            claims = json.loads(P.b64u_dec(body))
+            self.assertEqual(claims["aud"], "https://web.push.apple.com")
+            raw = P.b64u_dec(sig)
+            der = encode_dss_signature(int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big"))
+            pub = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), P.b64u_dec(wp.public_key))
+            pub.verify(der, f"{head}.{body}".encode(), ec.ECDSA(hashes.SHA256()))   # raises if bad
+            self.assertEqual(P.WebPush(os.path.join(d, "k.pem")).public_key, wp.public_key)  # key persists
+
+
+class TestText(unittest.TestCase):
+    def test_codes(self):
+        self.assertEqual(ST.extract_code("【支付宝】支付宝验证码：6693，请勿向他人泄露您的验证码！唯一热线95188"), "6693")
+        self.assertEqual(ST.extract_code("Your verification code is 482913. It expires in 10 minutes."), "482913")
+        self.assertEqual(ST.extract_code("G-552012 is your Google verification code."), "552012")
+        self.assertIsNone(ST.extract_code("外交部全球领事保护与服务应急热线+86-10-12308"))
+        self.assertIsNone(ST.extract_code("Call 95188 for help"))
+
+    def test_brand_and_peer(self):
+        self.assertEqual(ST.brand("【支付宝】支付宝验证码：6693"), "支付宝")
+        self.assertEqual(ST.peer_key("+8610001"), "10001")
+        self.assertEqual(ST.peer_key("10001"), "10001")
+        self.assertEqual(ST.peer_key("+1 (206) 555-0100"), "+12065550100")
+        self.assertEqual(ST.reply_address("13800138000"), "+8613800138000")
+        self.assertEqual(ST.reply_address("10001"), "10001")
+
+
+class TestStore(unittest.TestCase):
+    def test_upgrade_v01_database(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "sms.db")
+            con = sqlite3.connect(path)
+            con.executescript("""
+              CREATE TABLE messages(id INTEGER PRIMARY KEY, sender TEXT, sent_utc TEXT, received_utc TEXT,
+                text TEXT, complete INTEGER DEFAULT 1, digest TEXT UNIQUE);
+              INSERT INTO messages(sender, sent_utc, received_utc, text, digest) VALUES
+                ('+8610001','2026-12-20T22:39:25+00:00','2026-12-20T23:00:00+00:00','hello','a'),
+                ('10001','2026-12-20T22:49:24+00:00','2026-12-20T23:00:00+00:00','【支付宝】验证码：1234','b');""")
+            con.commit(); con.close()
+            s = ST.Store(path)
+            convs = s.conversations()
+            self.assertEqual(len(convs), 1)                       # +8610001 and 10001 merged
+            self.assertEqual(convs[0]["count"], 2)
+            self.assertEqual(convs[0]["unread"], 0)               # old rows marked read
+            self.assertEqual(convs[0]["display"], "支付宝")
+            mid = s.queue_outgoing("+8613800138000", "hi")
+            self.assertEqual(s.queued()[0]["id"], mid)
+            s.set_status(mid, "failed", "x"); self.assertEqual(s.retry(mid), 1)
+            s.update_conversation("10001", name="China Telecom", pinned=True, muted=True)
+            c = {c["peer"]: c for c in s.conversations()}["10001"]
+            self.assertEqual((c["display"], c["pinned"], c["muted"]), ("China Telecom", True, True))
+            self.assertTrue(s.is_muted("10001"))
+            t = s.new_session(); self.assertTrue(s.valid_session(t)); s.end_all_sessions(); self.assertFalse(s.valid_session(t))
+            ST.Store(path)                                         # migrating twice is harmless
+
+
+if __name__ == "__main__":
+    unittest.main()

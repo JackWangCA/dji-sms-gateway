@@ -1,11 +1,12 @@
 # smsgate: DJI dongle SMS gateway
 
 Receive texts sent to a China Telecom SIM in a **first-gen DJI Cellular Dongle**
-while in the US, and read them in a web inbox. A Raspberry Pi on home Wi-Fi
-talks to the dongle over USB. **The SIM's internet data is never used.**
+while in the US. Read and reply in a phone web app with notifications. A
+Raspberry Pi on home Wi-Fi talks to the dongle over USB. **The SIM's internet
+data is never used.**
 
 ```
-China Telecom ──VoLTE roaming──▶ T-Mobile LTE ──▶ DJI dongle ──USB──▶ Pi (Wi-Fi) ──▶ web inbox
+China Telecom ──VoLTE roaming──▶ T-Mobile LTE ──▶ DJI dongle ──USB──▶ Pi (Wi-Fi) ──Tailscale HTTPS──▶ iPhone app
 ```
 
 ## Install (Raspberry Pi OS Bookworm or newer)
@@ -18,12 +19,41 @@ sudo smsgate setup
 `setup` walks you through:
 1. **Mobile-data safeguards.** It blocks the cellular network drivers, masks
    ModemManager, and adds NetworkManager ignore rules.
-2. **Inbox password.** Stored only as a hash.
-3. **Web address.** Either open on your home network (`http://<pi>.local:8080`),
-   or behind a reverse proxy on the Pi, with a URL path like `/sms`, so it can
-   share the Pi with other services.
-4. **Optional ntfy push notifications.**
-5. **The dongle.** It's configured automatically if it's plugged in.
+2. **App password.** Stored only as a hash.
+3. **Web address.** Port, and an optional URL path like `/sms` so the Pi can
+   host other services too.
+4. **Phone access over HTTPS** through Tailscale (free). It installs Tailscale
+   if you agree, logs the Pi in, and runs `tailscale serve`, or `tailscale funnel`
+   for a public link. You get a free `https://<pi>.<tailnet>.ts.net/` address.
+5. **Sending.** Allow replies from the app or not, and set an hourly cap.
+   Optional ntfy notifications.
+6. **The dongle.** It's configured automatically if it's plugged in.
+
+## The phone app
+
+Open the address from setup in Safari on your iPhone, sign in, then
+**Share → Add to Home Screen** and open **Texts** from the Home Screen.
+
+- **Conversations:** search, pin, mute, rename, mark read, and delete. Texts
+  from `+8610001` and `10001` are merged into one thread. Senders are named
+  from their 【brand】.
+- **Verification codes:** the latest code (from the last 15 minutes) sits at
+  the top of the inbox with a Copy button. Each text has its own copy chip.
+- **Notifications:** turn them on in Settings, which needs iOS 16.4+ and the
+  Home Screen app. They're sent straight from the Pi with Web Push, with no
+  third-party account. The notification title shows the code. You can hide the
+  text on the lock screen.
+- **Sending:** start a new message or reply in a thread. It shows a segment
+  counter, and a failed text can be retried. The hourly limit is set in setup.
+  Carriers may charge for texts sent while roaming.
+- **Status:** network, signal, VoLTE, SIM storage, data counter, and gateway stats.
+- **Works offline:** the app opens without a connection and shows the texts
+  saved on the phone. It says clearly that the Pi can't be reached, so the
+  dongle's state is unknown, and sending is disabled until it reconnects.
+- **Security:** you can change the password, sign out everywhere, and you're
+  locked out after 5 failed logins. With the private `tailscale serve` option,
+  only your own Tailscale devices can reach the app at all, so the phone needs
+  the Tailscale app.
 
 Run `sudo smsgate setup` again any time to change settings.
 
@@ -34,7 +64,7 @@ Run `sudo smsgate setup` again any time to change settings.
 | `smsgate status` | Service, dongle, network, VoLTE, storage and data counter |
 | `smsgate texts [-n 10]` | Latest saved texts in the terminal |
 | `sudo smsgate setup` | First-run setup, or change settings |
-| `sudo smsgate passwd` | Change the inbox password (signs everyone out) |
+| `sudo smsgate passwd` | Reset the app password (signs everyone out) |
 | `sudo smsgate dongle check\|setup\|revert` | Modem status / apply the working config / restore its original settings |
 | `sudo smsgate update [--check] [--to vX.Y.Z]` | Install the latest release. Keeps settings and texts, and rolls back if the new version doesn't start |
 | `sudo smsgate uninstall [--purge] [--restore-dongle]` | Remove. Settings and texts are kept unless you add `--purge` |
@@ -89,6 +119,7 @@ every minute that both APNs are still `ims`, and fixes them if not.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[usb]"
+.venv/bin/python -m unittest discover -s tests       # PDU, Web Push (RFC 8291), storage tests
 .venv/bin/smsgate --config dev.toml dongle check     # modem.port = "usb" on macOS
 .venv/bin/smsgate --config dev.toml serve
 ```
@@ -104,3 +135,5 @@ and create a GitHub release. `smsgate update` installs the latest release.
 | Registered but VoLTE not signed in, no texts | Check `smsgate dongle check`: profile must be the CMCC one, and both APNs `ims`. Data-roaming permission must be on for the China Telecom account. |
 | Long texts cut off | Parts that never arrived. They're saved with a note after 15 minutes. |
 | `smsgate status` says not responding | `journalctl -u smsgate -e` |
+| No notifications on iPhone | Open the app from the Home Screen, not a Safari tab, then turn them on in Settings. iOS 16.4 or newer is needed, over HTTPS. |
+| `tailscale serve` fails about certificates | In the Tailscale admin console, turn on MagicDNS and HTTPS certificates (DNS page), then run `sudo smsgate setup` again. |

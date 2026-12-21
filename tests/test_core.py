@@ -105,6 +105,24 @@ class TestPush(unittest.TestCase):
             self.assertEqual(P.WebPush(os.path.join(d, "k.pem")).public_key, wp.public_key)  # key persists
 
 
+class TestDiscovery(unittest.TestCase):
+    def test_find_tty_in_sysfs(self):
+        with tempfile.TemporaryDirectory() as root:
+            def mk(path, text=None):
+                full = os.path.join(root, path)
+                if text is None:
+                    os.makedirs(full, exist_ok=True)
+                else:
+                    os.makedirs(os.path.dirname(full), exist_ok=True)
+                    open(full, "w").write(text)
+            mk("1-1/idVendor", "2c7c\n"); mk("1-1/idProduct", "0125\n")
+            for i, n in [(0, 0), (1, 1), (2, 2), (3, 3)]:
+                mk(f"1-1:1.{i}/ttyUSB{n}")
+            mk("1-2/idVendor", "1d6b\n"); mk("1-2/idProduct", "0002\n")
+            self.assertEqual(M.find_tty(root), "/dev/ttyUSB2")
+            self.assertIsNone(M.find_tty(os.path.join(root, "nothing")))
+
+
 class TestText(unittest.TestCase):
     def test_codes(self):
         self.assertEqual(ST.extract_code("【支付宝】支付宝验证码：6693，请勿向他人泄露您的验证码！唯一热线95188"), "6693")

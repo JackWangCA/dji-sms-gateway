@@ -211,8 +211,12 @@ def cmd_setup(a):
         dongle.apply(cfg["modem"]["port"])
 
     service("restart", "smsgate")
-    time.sleep(3)
-    h = healthz(cfg)
+    h = None
+    for _ in range(20):                     # a Pi Zero needs several seconds to start Python
+        time.sleep(1.5)
+        h = healthz(cfg)
+        if h:
+            break
     print("\n" + ("smsgate is running." if h else "smsgate didn't respond yet; check: journalctl -u smsgate -e"))
     for u in public_urls(cfg):
         print(f"  Inbox: {u}")

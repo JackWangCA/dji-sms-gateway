@@ -6,6 +6,7 @@ when there is no serial port: on macOS, or for a dongle still in DJI mode.
 import datetime as dt
 import glob
 import os
+import sys
 import re
 import select
 import time
@@ -77,9 +78,11 @@ class UsbPort:
         if {i.bInterfaceClass for i in cfg} != {0xFF}:
             raise ATError("dongle exposes a standard network interface; refusing (unplug it)")
         intf = usb.util.find_descriptor(cfg, bInterfaceNumber=AT_INTERFACE)
+        self.detached = False
         try:
             if dev.is_kernel_driver_active(AT_INTERFACE):
                 dev.detach_kernel_driver(AT_INTERFACE)
+                self.detached = True         # give it back to the serial driver on close()
         except (NotImplementedError, usb.core.USBError):
             pass
         usb.util.claim_interface(dev, AT_INTERFACE)
@@ -103,6 +106,8 @@ class UsbPort:
     def close(self):
         try:
             self.usb.util.release_interface(self.dev, AT_INTERFACE)
+            if self.detached:
+                self.dev.attach_kernel_driver(AT_INTERFACE)
             self.usb.util.dispose_resources(self.dev)
         except Exception:
             pass
@@ -137,10 +142,34 @@ def usb_ids_present():
     return None
 
 
+def find_tty(sysfs="/sys/bus/usb/devices"):
+    """The kernel's serial port for the dongle's AT interface (e.g. /dev/ttyUSB2), or None."""
+    for vid_file in sorted(glob.glob(os.path.join(sysfs, "*", "idVendor"))):
+        base = os.path.dirname(vid_file)
+        try:
+            vid = int(open(vid_file).read(), 16)
+            pid = int(open(os.path.join(base, "idProduct")).read(), 16)
+        except (OSError, ValueError):
+            continue
+        if (vid, pid) != QUECTEL:
+            continue
+        dev = os.path.basename(base)
+        for tty in sorted(glob.glob(os.path.join(sysfs, f"{dev}:*.{AT_INTERFACE}", "ttyUSB*"))):
+            return "/dev/" + os.path.basename(tty)
+    return None
+
+
 def open_port(path=None):
     path = path or os.environ.get("SMSGATE_PORT") or DEFAULT_TTY
-    if path and not path.startswith("usb") and os.path.exists(path):
-        return SerialPort(path)
+    if path and not path.startswith("usb"):
+        if os.path.exists(path):
+            return SerialPort(path)
+        tty = find_tty()                     # udev symlink missing: use the kernel port directly
+        if tty and os.path.exists(tty):
+            return SerialPort(tty)
+        if sys.platform.startswith("linux") and usb_ids_present() == QUECTEL:
+            raise ATError("the dongle's serial port is missing (no /dev/ttyUSB for its AT interface); "
+                          "unplug the dongle, wait 5 s and plug it back in")
     return UsbPort()
 
 

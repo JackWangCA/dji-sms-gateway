@@ -23,46 +23,44 @@ LOGIN_HTML = """<!DOCTYPE html>
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Texts">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#F6F9FC">
-<title>Sign in · Texts</title>
+<meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1918" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="fonts/serif-latin.woff2" as="font" type="font/woff2" crossorigin>
+<title>Sign in to Texts</title>
 <style>
-:root{--bg:#F6F9FC;--surface:#fff;--ink:#0A2540;--body:#425466;--line:#E3E8EE;--accent:#635BFF;--danger:#DF1B41}
-@media (prefers-color-scheme:dark){:root{--bg:#0B1626;--surface:#13233A;--ink:#F6F9FC;--body:#ADBDCC;--line:#24364F;--accent:#7A73FF;--danger:#FF5C7A}}
+@font-face{font-family:"Texts Serif";src:url(fonts/serif-latin.woff2) format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:"Texts Sans";src:url(fonts/sans-latin.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#FAF9F5;--surface:#FFFFFF;--ink:#141413;--body:#3D3D3A;--muted:#73726C;--line:#DEDCD1;--accent:#B4552F;--on-accent:#fff;--bad:#A3486A}
+@media (prefers-color-scheme:dark){:root{--bg:#1A1918;--surface:#262624;--ink:#FAF9F5;--body:#D1CFC5;--muted:#9C9A92;--line:#3D3D3A;--accent:#D97757;--on-accent:#141413;--bad:#E08AA6}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--body);
- font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"PingFang SC","Helvetica Neue",sans-serif;
- -webkit-font-smoothing:antialiased;display:flex;flex-direction:column;align-items:center}
-.band{position:fixed;inset:0 0 auto 0;height:46vh;transform:skewY(-8deg);transform-origin:0 0;z-index:0;
- background:linear-gradient(115deg,#635BFF 0%,#8E6CF5 30%,#E86BAA 62%,#FFB86B 100%)}
-.wrap{position:relative;z-index:1;width:min(400px,92vw);margin-top:max(14vh,72px)}
-.mark{display:flex;align-items:center;gap:10px;color:#fff;font-weight:600;font-size:20px;margin:0 0 22px 4px}
-.mark img{width:34px;height:34px;border-radius:9px;box-shadow:0 2px 8px rgba(10,37,64,.25)}
-form{background:var(--surface);border-radius:12px;padding:32px 28px;
- box-shadow:0 15px 35px rgba(50,50,93,.1),0 5px 15px rgba(0,0,0,.07)}
-h1{color:var(--ink);font-size:22px;font-weight:600;margin:0 0 6px;letter-spacing:-.2px}
-p.sub{margin:0 0 22px;font-size:15px}
-label{display:block;color:var(--ink);font-size:14px;font-weight:500;margin-bottom:6px}
-input{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:6px;
- background:var(--surface);color:var(--ink);outline:none;transition:box-shadow .15s,border-color .15s}
-input:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(99,91,255,.18)}
-button{margin-top:20px;width:100%;font:inherit;font-weight:600;font-size:16px;padding:12px;border:0;border-radius:6px;
- background:var(--accent);color:#fff;cursor:pointer;box-shadow:0 2px 5px rgba(50,50,93,.15),0 1px 1px rgba(0,0,0,.05)}
-button:active{transform:translateY(1px)}
-.err{color:var(--danger);font-size:14px;margin:12px 0 0}
-.foot{text-align:center;font-size:13px;margin-top:18px;opacity:.8}
-</style></head><body><div class="band" aria-hidden="true"></div>
-<div class="wrap"><div class="mark"><img src="icon-180.png" alt=""> Texts</div>
-<form method="post" action="login"><h1>Sign in</h1><p class="sub">Your DJI dongle inbox</p>
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--body);-webkit-font-smoothing:antialiased;
+ font:17px/1.5 "Texts Sans",-apple-system,"PingFang SC","Hiragino Sans GB",sans-serif}
+main{width:min(400px,100% - 48px);margin:0 auto;padding-top:max(16vh,calc(env(safe-area-inset-top) + 56px))}
+img{width:56px;height:56px;border-radius:13px;display:block}
+h1{font:500 40px/1.1 "Texts Serif",Georgia,serif;color:var(--ink);letter-spacing:-.01em;margin:28px 0 10px}
+p.sub{margin:0 0 32px}
+label{display:block;color:var(--ink);font-weight:600;font-size:15px;margin-bottom:8px}
+input{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);outline:none}
+input:focus-visible{border-color:var(--accent);outline:3px solid color-mix(in srgb,var(--accent) 25%,transparent);outline-offset:0}
+button{margin-top:16px;width:100%;font:inherit;font-weight:600;padding:13px;border:0;border-radius:10px;background:var(--accent);color:var(--on-accent);cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.err{color:var(--bad);font-size:15px;margin:12px 0 0}
+.foot{font-size:14px;color:var(--muted);margin-top:40px}
+</style></head><body><main>
+<img src="icon-180.png" alt="">
+<h1>Texts</h1><p class="sub">Sign in to read the texts arriving at your DJI dongle.</p>
+<form method="post" action="login">
 <label for="pw">Password</label>
 <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
-{error}<button type="submit">Continue</button></form>
-<p class="foot">smsgate __VERSION__</p></div></body></html>"""
+{error}<button type="submit">Sign in</button></form>
+<p class="foot">smsgate __VERSION__</p></main></body></html>"""
 
 SW_JS = r"""// smsgate service worker: offline cache + notifications
 const VERSION = "__VERSION__";
 const SHELL = "smsgate-shell-" + VERSION;
 const DATA = "smsgate-data";
-const STATIC = ["manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const STATIC = ["manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
+                "fonts/serif-latin.woff2", "fonts/sans-latin.woff2"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(STATIC)).then(() => self.skipWaiting()));
@@ -169,7 +167,7 @@ self.addEventListener("notificationclick", e => {
 def manifest():
     return {
         "name": "Texts · smsgate", "short_name": "Texts", "id": "./", "start_url": "./", "scope": "./",
-        "display": "standalone", "background_color": "#F6F9FC", "theme_color": "#F6F9FC",
+        "display": "standalone", "background_color": "#FAF9F5", "theme_color": "#FAF9F5",
         "icons": [{"src": f"icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
                   for s in (192, 512)] + [{"src": "icon-512.png", "sizes": "512x512", "type": "image/png",
                                            "purpose": "maskable"}],
@@ -303,6 +301,9 @@ def make_handler(gw):
                 if rel == "logout" and method == "POST":
                     gw.store.end_session(self.token())
                     return self.redirect("login", {"Set-Cookie": self.cookie("", 0)})
+                if method == "GET" and rel in ("fonts/serif-latin.woff2", "fonts/sans-latin.woff2"):
+                    data = (resources.files("smsgate") / rel).read_bytes()
+                    return self.send(200, data, "font/woff2", {"Cache-Control": "public, max-age=31536000, immutable"})
                 if method == "GET" and rel in ("icon-180.png", "icon-192.png", "icon-512.png"):
                     size = int(rel[5:-4])
                     return self.send(200, icons.icon(size), "image/png", {"Cache-Control": "public, max-age=604800"})
@@ -444,8 +445,8 @@ def api_send(h, gw):
         raise ApiError(400, "Message can't be encoded")
     if parts > M.MAX_PARTS:
         raise ApiError(400, f"Message is too long ({parts} texts; limit {M.MAX_PARTS})")
-    limit = int(gw.cfg["modem"].get("max_sends_per_hour", 20))
-    if gw.store.sends_last_hour() >= limit:
+    limit = gw.send_limit()
+    if limit and gw.store.sends_last_hour() >= limit:
         raise ApiError(429, f"Sending limit reached ({limit} per hour). Try again later.")
     mid = gw.store.queue_outgoing(to, text)
     gw.wake.set()
@@ -517,6 +518,18 @@ def api_password(h, gw):
     token = gw.store.new_session()
     h.send(200, json.dumps({"ok": True}), headers={"Set-Cookie": h.cookie(token, SESSION_SECONDS)})
     return None
+
+
+@route("POST", r"api/sending")
+def api_sending(h, gw):
+    try:
+        limit = int(h.body_json().get("per_hour", 0))
+    except (TypeError, ValueError):
+        raise ApiError(400, "Limit must be a whole number")
+    if not 0 <= limit <= 10000:
+        raise ApiError(400, "Limit must be between 0 (no limit) and 10000")
+    gw.store.set_setting("max_sends_per_hour", str(limit))
+    return {"ok": True, "per_hour": limit}
 
 
 @route("POST", r"api/logout-all")

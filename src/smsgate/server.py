@@ -43,6 +43,16 @@ class Gateway:
     def can_send(self):
         return bool(self.cfg["modem"].get("allow_sending", True))
 
+    def send_limit(self):
+        """Texts allowed per hour; 0 means no limit. Set in the app, else in the config."""
+        v = self.store.get_setting("max_sends_per_hour")
+        if v is None:
+            v = self.cfg["modem"].get("max_sends_per_hour", 0)
+        try:
+            return max(0, int(v))
+        except (TypeError, ValueError):
+            return 0
+
     # ------------------------------------------------------------ status
     def status_snapshot(self):
         with self.lock:
@@ -86,7 +96,7 @@ class Gateway:
             "counts": self.store.counts(),
             "push": {"available": bool(self.push), "devices": len(self.store.push_subs())},
             "sending": {"allowed": self.can_send(),
-                        "per_hour_limit": int(self.cfg["modem"].get("max_sends_per_hour", 20)),
+                        "per_hour_limit": self.send_limit(),
                         "used_last_hour": self.store.sends_last_hour()},
         }
 

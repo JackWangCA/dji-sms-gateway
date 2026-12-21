@@ -34,6 +34,8 @@ sudo smsgate setup
 Open the address from setup in Safari on your iPhone, sign in, then
 **Share → Add to Home Screen** and open **Texts** from the Home Screen.
 
+- **Look:** uses Anthropic's published palette (warm grays, clay accent) with
+  open-licence fonts bundled for offline use: Source Serif 4 and Hanken Grotesk.
 - **Conversations:** search, pin, mute, rename, mark read, and delete. Texts
   from `+8610001` and `10001` are merged into one thread. Senders are named
   from their 【brand】.
@@ -44,7 +46,8 @@ Open the address from setup in Safari on your iPhone, sign in, then
   third-party account. The notification title shows the code. You can hide the
   text on the lock screen.
 - **Sending:** start a new message or reply in a thread. It shows a segment
-  counter, and a failed text can be retried. The hourly limit is set in setup.
+  counter, and a failed text can be retried. By default there's no limit on how
+  many texts you can send. You can set an hourly cap in the app's Settings.
   Carriers may charge for texts sent while roaming.
 - **Status:** network, signal, VoLTE, SIM storage, data counter, and gateway stats.
 - **Works offline:** the app opens without a connection and shows the texts

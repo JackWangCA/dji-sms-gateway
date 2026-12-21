@@ -188,7 +188,8 @@ def cmd_setup(a):
         m["allow_sending"] = yes("     Allow sending texts from the app? (roaming texts may cost money)",
                                  bool(m.get("allow_sending", True)))
         if m["allow_sending"]:
-            m["max_sends_per_hour"] = int(ask("     Max texts per hour", m.get("max_sends_per_hour", 20)))
+            m["max_sends_per_hour"] = int(ask("     Max texts per hour (0 = no limit; also adjustable in the app)",
+                                              m.get("max_sends_per_hour", 0)))
     if a.ntfy_url is not None:
         cfg["notify"]["ntfy_url"] = a.ntfy_url
     elif interactive:

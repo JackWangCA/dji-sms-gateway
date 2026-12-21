@@ -24,4 +24,4 @@ Homepage = "https://github.com/JackWangCA/dji-sms-gateway"
 version = { attr = "smsgate.__version__" }
 
 [tool.setuptools.package-data]
-smsgate = ["*.html"]
+smsgate = ["*.html", "fonts/*.woff2", "fonts/*.txt"]

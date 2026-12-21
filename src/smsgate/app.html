@@ -8,227 +8,209 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Texts">
-<meta name="theme-color" content="#F6F9FC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0B1626" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FAF9F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1918" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="fonts/sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/serif-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Texts</title>
 <style>
+@font-face { font-family: "Texts Serif"; src: url(fonts/serif-latin.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Texts Sans"; src: url(fonts/sans-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+/* Palette from anthropic.com: warm grays, clay for actions, soft secondaries for avatars. */
 :root {
-  --bg: #F6F9FC; --surface: #FFFFFF; --surface-2: #F6F9FC; --ink: #0A2540; --body: #425466; --muted: #697386;
-  --line: #E3E8EE; --line-2: #EDF1F5; --accent: #635BFF; --accent-ink: #FFFFFF; --accent-soft: #EEEDFF;
-  --ok: #0E6245; --ok-bg: #CBF4C9; --warn: #983705; --warn-bg: #F8E5B9; --bad: #A41C4E; --bad-bg: #FDE2E8;
-  --info: #3D4EAC; --info-bg: #D6ECFF;
-  --shadow-sm: 0 1px 1px rgba(0,0,0,.03), 0 2px 5px rgba(60,66,87,.08);
-  --shadow-md: 0 7px 14px rgba(50,50,93,.10), 0 3px 6px rgba(0,0,0,.07);
-  --shadow-lg: 0 15px 35px rgba(50,50,93,.12), 0 5px 15px rgba(0,0,0,.08);
-  --gradient: linear-gradient(115deg, #635BFF 0%, #8E6CF5 30%, #E86BAA 62%, #FFB86B 100%);
-  --radius: 10px; --tabbar: 58px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
-  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --bg: #FAF9F5; --surface: #FFFFFF; --sunk: #F0EEE6; --ink: #141413; --body: #3D3D3A; --muted: #73726C;
+  --line: #E8E6DC; --line-strong: #DEDCD1; --accent: #B4552F; --accent-press: #9A4626; --on-accent: #FFFFFF;
+  --out-bg: #141413; --out-ink: #FAF9F5;
+  --good: #5C6E45; --warn: #B4552F; --bad: #A3486A; --banner: #E3DACC;
+  --serif: "Texts Serif", "Songti SC", Georgia, serif;
+  --sans: "Texts Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --tabbar: 58px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0B1626; --surface: #13233A; --surface-2: #0F1D31; --ink: #F6F9FC; --body: #C1CCD9; --muted: #8B9BB0;
-    --line: #22344D; --line-2: #1A2B42; --accent: #7A73FF; --accent-soft: #252A5C;
-    --ok: #74E0A0; --ok-bg: #12382B; --warn: #FFC56B; --warn-bg: #3D2A0E; --bad: #FF8AA8; --bad-bg: #42162A;
-    --info: #9FB6FF; --info-bg: #1C2A55;
-    --shadow-sm: 0 1px 2px rgba(0,0,0,.3); --shadow-md: 0 6px 16px rgba(0,0,0,.35); --shadow-lg: 0 16px 40px rgba(0,0,0,.45);
+    --bg: #1A1918; --surface: #262624; --sunk: #1F1E1D; --ink: #FAF9F5; --body: #D1CFC5; --muted: #9C9A92;
+    --line: #30302E; --line-strong: #3D3D3A; --accent: #D97757; --accent-press: #E8916F; --on-accent: #141413;
+    --out-bg: #F0EEE6; --out-ink: #141413;
+    --good: #A3B88A; --warn: #E39A7C; --bad: #E08AA6; --banner: #3D3528;
   }
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
-body { background: var(--bg); color: var(--body); font: 16px/1.45 var(--font); -webkit-font-smoothing: antialiased;
-       overscroll-behavior-y: none; }
+body { background: var(--bg); color: var(--body); font: 17px/1.45 var(--sans); -webkit-font-smoothing: antialiased;
+       font-feature-settings: "kern"; overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-input, textarea { font: inherit; color: var(--ink); }
-h1, h2, h3 { color: var(--ink); margin: 0; letter-spacing: -0.2px; }
+input, textarea, select { font: inherit; color: var(--ink); }
+h1, h2, h3 { color: var(--ink); margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* ---------- layout ---------- */
 #app { min-height: 100%; display: flex; flex-direction: column; }
-.topline { position: fixed; top: 0; left: 0; right: 0; height: 3px; background: var(--gradient); z-index: 30; }
-#offline { position: sticky; top: 0; z-index: 20; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
-           background: var(--warn-bg); color: var(--warn); font-size: 13.5px; display: flex; gap: 8px; align-items: center; }
-#offline svg { flex: none; }
-#view { flex: 1; width: 100%; max-width: 720px; margin: 0 auto; padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 16px); }
+#offline { position: sticky; top: 0; z-index: 20; padding: calc(env(safe-area-inset-top) + 10px) 20px 10px;
+           background: var(--banner); color: var(--ink); font-size: 15px; line-height: 1.4; display: flex; gap: 10px; align-items: flex-start; }
+#offline svg { flex: none; margin-top: 2px; }
+#view { flex: 1; width: 100%; max-width: 680px; margin: 0 auto; padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 24px); }
 #view.full { padding-bottom: 0; max-width: 760px; }
-.page-head { padding: calc(env(safe-area-inset-top) + 22px) 20px 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.page-head h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.6px; }
-.section { padding: 6px 16px 0; }
-.section-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin: 18px 4px 8px; }
+.page-head { padding: calc(env(safe-area-inset-top) + 20px) 20px 4px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.page-head h1 { font: 500 34px/1.1 var(--serif); letter-spacing: -0.01em; }
+.statusline { display: block; margin: 6px 20px 14px; font-size: 15px; color: var(--muted); text-align: left; }
+.statusline.problem { color: var(--bad); }
+.statusline.problem::after { content: " See Status"; color: var(--accent); font-weight: 600; }
+.group-title { font: 500 20px/1.2 var(--serif); color: var(--ink); margin: 30px 20px 10px; }
+.group-note { font-size: 14px; color: var(--muted); margin: 8px 20px 0; }
 
 /* ---------- tab bar ---------- */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; justify-content: space-around;
-        padding: 6px 8px calc(env(safe-area-inset-bottom) + 6px); background: color-mix(in srgb, var(--surface) 88%, transparent);
-        -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
-        border-top: 1px solid var(--line); }
-.tab { flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0;
+        padding: 6px 8px calc(env(safe-area-inset-bottom) + 4px); background: color-mix(in srgb, var(--bg) 90%, transparent);
+        -webkit-backdrop-filter: saturate(160%) blur(16px); backdrop-filter: saturate(160%) blur(16px); border-top: 1px solid var(--line); }
+.tab { flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 0;
        font-size: 11px; font-weight: 500; color: var(--muted); position: relative; }
-.tab svg { width: 24px; height: 24px; }
-.tab.on { color: var(--accent); }
-.tab .dot { position: absolute; top: 0; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px;
-            background: #E25950; color: #fff; font-size: 11px; line-height: 17px; font-weight: 600; }
+.tab svg { width: 25px; height: 25px; }
+.tab.on { color: var(--ink); }
+.tab.on svg { color: var(--accent); }
+.tab .dot { position: absolute; top: 0; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+            background: var(--accent); color: var(--on-accent); font-size: 11.5px; line-height: 18px; font-weight: 700; }
+.tab .dot.alert { min-width: 9px; width: 9px; height: 9px; padding: 0; top: 3px; background: var(--bad); }
 
-/* ---------- cards & controls ---------- */
-.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow-sm); border: 1px solid var(--line-2); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 8px;
-       font-weight: 600; font-size: 15px; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
-       box-shadow: var(--shadow-sm); transition: transform .08s, box-shadow .15s, background .15s; }
-.btn:active { transform: translateY(1px); }
-.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent;
-               box-shadow: 0 2px 5px rgba(50,50,93,.18), 0 1px 1px rgba(0,0,0,.06); }
+/* ---------- controls ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px;
+       font-weight: 600; font-size: 16px; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
+.btn:active { background: var(--sunk); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.btn.primary:active { background: var(--accent-press); }
 .btn.danger { color: var(--bad); }
-.btn.block { width: 100%; }
-.btn[disabled] { opacity: .45; pointer-events: none; }
-.icon-btn { width: 40px; height: 40px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
-.icon-btn:active { background: var(--line-2); }
-.field { width: 100%; height: 44px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
-         outline: none; font-size: 16px; transition: border-color .15s, box-shadow .15s; }
-.field:focus, .composer textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(99,91,255,.18); }
-.badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12.5px; font-weight: 600; }
-.badge.ok { background: var(--ok-bg); color: var(--ok); } .badge.warn { background: var(--warn-bg); color: var(--warn); }
-.badge.bad { background: var(--bad-bg); color: var(--bad); } .badge.info { background: var(--info-bg); color: var(--info); }
-.badge.neutral { background: var(--line-2); color: var(--muted); }
-.pulse { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.ok .pulse { box-shadow: 0 0 0 0 currentColor; animation: pulse 2.4s infinite; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(14,98,69,.35);} 70% { box-shadow: 0 0 0 7px rgba(14,98,69,0);} 100% { box-shadow: 0 0 0 0 rgba(14,98,69,0);} }
+.btn.quiet { border-color: transparent; background: none; color: var(--accent); padding: 0 8px; }
+.btn[disabled] { opacity: .4; pointer-events: none; }
+.icon-btn { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
+.icon-btn:active { background: var(--sunk); }
+.icon-btn.accent { color: var(--accent); }
+.field { width: 100%; min-height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); outline: none; font-size: 17px; }
+.field:focus, .composer textarea:focus { border-color: var(--accent); }
+select.field { appearance: none; -webkit-appearance: none; padding-right: 36px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
 
 /* ---------- inbox ---------- */
-.status-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 6px 10px;
-               border-radius: 16px; }
-.search { position: relative; margin: 4px 16px 12px; }
-.search svg { position: absolute; left: 12px; top: 12px; color: var(--muted); width: 20px; height: 20px; }
-.search .field { padding-left: 40px; background: var(--surface); }
-.code-card { margin: 0 16px 14px; padding: 16px; position: relative; overflow: hidden; border: 0;
-             box-shadow: var(--shadow-md); }
-.code-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--gradient); }
-.code-card .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.code-card .label { font-size: 13px; color: var(--muted); font-weight: 500; }
-.code-card .digits { font: 700 34px/1.1 var(--mono); color: var(--ink); letter-spacing: 6px; margin-top: 6px; }
-.list { margin: 0 16px; overflow: hidden; }
-.conv { display: flex; align-items: center; gap: 12px; padding: 12px 6px 12px 14px; width: 100%; text-align: left; position: relative; }
-.conv + .conv::before { content: ""; position: absolute; top: 0; left: 70px; right: 0; border-top: 1px solid var(--line-2); }
-.conv:active { background: var(--surface-2); }
-.avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-          font-weight: 600; font-size: 17px; }
+.search { position: relative; margin: 0 20px 18px; }
+.search svg { position: absolute; left: 12px; top: 13px; color: var(--muted); width: 20px; height: 20px; }
+.search .field { padding-left: 40px; background: var(--sunk); border-color: transparent; }
+.search .field:focus { background: var(--surface); border-color: var(--accent); }
+.code-card { margin: 0 20px 22px; padding: 16px 18px 18px; background: var(--sunk); border-radius: 16px; }
+.code-card .from { font-size: 15px; color: var(--body); display: flex; gap: 8px; justify-content: space-between; text-align: left; width: 100%; }
+.code-card .from span:last-child { color: var(--muted); flex: none; }
+.code-card .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 4px; }
+.code-card .digits { font: 500 46px/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .06em; color: var(--ink); }
+.list { margin: 0 20px; border-top: 1px solid var(--line); }
+.conv { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.conv:active { background: var(--sunk); }
+.avatar { flex: none; width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+          font: 500 19px var(--serif); color: #141413; }
 .conv .main { flex: 1; min-width: 0; }
 .conv .top { display: flex; align-items: baseline; gap: 8px; }
-.conv .name { flex: 1; min-width: 0; color: var(--ink); font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.conv .time { flex: none; font-size: 13px; color: var(--muted); }
-.conv .preview { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.conv .preview span.txt { flex: 1; min-width: 0; font-size: 14.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.conv.unread .name { font-weight: 700; } .conv.unread .txt { color: var(--body); }
-.conv .count { flex: none; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--accent); color: #fff;
-               font-size: 12.5px; font-weight: 700; line-height: 22px; text-align: center; }
-.conv .flags { display: inline-flex; gap: 3px; color: var(--muted); } .conv .flags svg { width: 14px; height: 14px; }
-.conv .more { flex: none; color: var(--muted); }
-.code-chip { display: inline-flex; align-items: center; gap: 4px; font: 600 12.5px var(--mono); color: var(--accent);
-             background: var(--accent-soft); padding: 1px 7px; border-radius: 6px; flex: none; }
-.fab { position: fixed; right: max(18px, calc(50vw - 342px)); bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 18px); z-index: 24;
-       height: 52px; padding: 0 20px 0 16px; border-radius: 26px; background: var(--accent); color: #fff; font-weight: 600;
-       display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 10px 24px rgba(99,91,255,.38), 0 3px 8px rgba(0,0,0,.12); }
-.empty { text-align: center; padding: 60px 24px; color: var(--muted); }
-.empty h3 { margin-bottom: 6px; }
+.conv .name { flex: 1; min-width: 0; color: var(--ink); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv .time { flex: none; font-size: 14px; color: var(--muted); }
+.conv .preview { display: flex; align-items: flex-start; gap: 10px; margin-top: 1px; }
+.conv .txt { flex: 1; min-width: 0; font-size: 15.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.conv.unread .txt { color: var(--body); }
+.conv .count { flex: none; min-width: 22px; height: 22px; padding: 0 7px; margin-top: 1px; border-radius: 11px; background: var(--accent); color: var(--on-accent);
+               font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; }
+.conv .flags { display: inline-flex; gap: 4px; color: var(--muted); } .conv .flags svg { width: 15px; height: 15px; }
+.conv .more { flex: none; color: var(--muted); margin-right: -10px; }
+.code-inline { flex: none; font: 600 16px var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .04em; color: var(--accent); }
+.empty { padding: 56px 28px; color: var(--muted); }
+.empty h3 { font: 500 22px var(--serif); margin-bottom: 6px; }
 
 /* ---------- thread ---------- */
 .thread { display: flex; flex-direction: column; height: 100dvh; }
-.thread-head { flex: none; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 8px 8px;
-               background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+.thread-head { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top) + 6px) 6px 8px;
+               background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
                border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
 .thread-head .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
-.thread-head .avatar { width: 36px; height: 36px; font-size: 15px; }
+.thread-head .avatar { width: 36px; height: 36px; font-size: 16px; }
 .thread-head .t { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.thread-head .s { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.msgs { flex: 1; overflow-y: auto; padding: 12px 14px 16px; -webkit-overflow-scrolling: touch; }
-.day { text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 8px; }
-.msg { display: flex; flex-direction: column; align-items: flex-start; margin: 3px 0; }
+.thread-head .s { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msgs { flex: 1; overflow-y: auto; padding: 8px 16px 18px; -webkit-overflow-scrolling: touch; }
+.day { text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); margin: 18px 0 8px; }
+.msg { display: flex; flex-direction: column; align-items: flex-start; margin: 4px 0; }
 .msg.out { align-items: flex-end; }
-.bubble { max-width: min(82%, 520px); padding: 9px 13px; border-radius: 18px; font-size: 15.5px; line-height: 1.42; white-space: pre-wrap;
-          overflow-wrap: anywhere; text-align: left; color: var(--ink); background: var(--surface); box-shadow: var(--shadow-sm);
-          border: 1px solid var(--line-2); border-bottom-left-radius: 6px; user-select: text; -webkit-user-select: text; }
-.msg.out .bubble { background: var(--accent); color: #fff; border-color: transparent; border-bottom-left-radius: 18px; border-bottom-right-radius: 6px; }
-.msg.failed .bubble { background: var(--bad-bg); color: var(--bad); }
-.meta { font-size: 11.5px; color: var(--muted); margin: 3px 6px 0; display: flex; gap: 6px; align-items: center; }
+.bubble { max-width: min(80%, 520px); padding: 10px 14px; border-radius: 20px; border-bottom-left-radius: 6px; font-size: 16.5px; line-height: 1.42;
+          white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; color: var(--ink); background: var(--surface);
+          border: 1px solid var(--line); user-select: text; -webkit-user-select: text; }
+.msg.out .bubble { background: var(--out-bg); color: var(--out-ink); border-color: transparent; border-bottom-left-radius: 20px; border-bottom-right-radius: 6px; }
+.msg.failed .bubble { background: none; color: var(--bad); border: 1px dashed var(--bad); }
+.meta { font-size: 12.5px; color: var(--muted); margin: 4px 6px 0; display: flex; gap: 8px; align-items: center; }
 .meta .retry { color: var(--accent); font-weight: 600; }
-.copy-code { margin-top: 6px; display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 10px;
-             background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); font: 700 17px var(--mono);
-             letter-spacing: 2px; color: var(--accent); }
-.copy-code small { font: 600 12px var(--font); letter-spacing: 0; color: var(--muted); }
-.incomplete { font-size: 12px; color: var(--warn); margin: 3px 6px 0; }
-.composer { flex: none; padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px); background: var(--surface); border-top: 1px solid var(--line); }
-.composer .to { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.composer .to label { font-weight: 600; color: var(--muted); font-size: 15px; padding-left: 4px; }
+.copy-code { margin-top: 6px; display: inline-flex; align-items: baseline; gap: 10px; padding: 6px 14px 7px; border-radius: 12px; background: var(--sunk); }
+.copy-code b { font: 500 24px var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .06em; color: var(--ink); }
+.copy-code span { font-size: 14px; font-weight: 600; color: var(--accent); }
+.incomplete { font-size: 13px; color: var(--warn); margin: 4px 6px 0; }
+.composer { flex: none; padding: 8px 10px calc(env(safe-area-inset-bottom) + 8px); background: var(--bg); border-top: 1px solid var(--line); }
+.composer .to { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.composer .to label { font-weight: 600; color: var(--muted); padding-left: 6px; }
 .composer .row { display: flex; align-items: flex-end; gap: 8px; }
-.composer textarea { flex: 1; resize: none; min-height: 42px; max-height: 160px; padding: 10px 14px; border-radius: 21px;
-                     border: 1px solid var(--line); background: var(--surface-2); outline: none; font-size: 16px; line-height: 1.35; }
-.send { flex: none; width: 42px; height: 42px; border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 2px 6px rgba(99,91,255,.35); }
-.send[disabled] { opacity: .35; box-shadow: none; }
-.composer .hint { font-size: 12px; color: var(--muted); margin: 6px 6px 0; display: flex; justify-content: space-between; gap: 8px; }
+.composer textarea { flex: 1; resize: none; min-height: 44px; max-height: 160px; padding: 10px 16px; border-radius: 22px;
+                     border: 1px solid var(--line-strong); background: var(--surface); outline: none; font-size: 17px; line-height: 1.35; }
+.send { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
+.send:active { background: var(--accent-press); }
+.send[disabled] { background: var(--line-strong); color: var(--muted); }
+.composer .hint { font-size: 13px; color: var(--muted); margin: 6px 8px 0; display: flex; justify-content: space-between; gap: 12px; }
 
 /* ---------- status ---------- */
-.hero { margin: 4px 16px 0; padding: 20px; position: relative; overflow: hidden; }
-.hero .state { display: flex; align-items: center; gap: 12px; }
-.hero .orb { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; }
-.hero h2 { font-size: 20px; } .hero p { margin: 4px 0 0; font-size: 14.5px; }
-.hero.ok .orb { background: var(--ok-bg); color: var(--ok); } .hero.warn .orb { background: var(--warn-bg); color: var(--warn); }
-.hero.bad .orb, .hero.offline .orb { background: var(--bad-bg); color: var(--bad); }
-.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 16px 0; }
-.stat { padding: 14px; min-height: 96px; }
-.stat .k { font-size: 12.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
-.stat .v { font-size: 20px; font-weight: 600; color: var(--ink); margin-top: 6px; line-height: 1.2; }
-.stat .d { font-size: 13px; color: var(--muted); margin-top: 4px; }
-.bars { display: inline-flex; align-items: flex-end; gap: 3px; height: 20px; margin-right: 8px; vertical-align: -2px; }
-.bars i { width: 5px; border-radius: 2px; background: var(--line); }
-.bars i.on { background: var(--accent); }
-.meter { height: 6px; border-radius: 3px; background: var(--line-2); margin-top: 10px; overflow: hidden; }
-.meter i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
-.rows { margin: 12px 16px 0; }
-.kv { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; font-size: 14.5px; }
-.kv + .kv { border-top: 1px solid var(--line-2); }
-.kv span:first-child { color: var(--muted); } .kv span:last-child { color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+.verdict { margin: 10px 20px 0; }
+.verdict h2 { font: 500 26px/1.2 var(--serif); letter-spacing: -0.005em; }
+.verdict.bad h2, .verdict.offline h2 { color: var(--bad); }
+.verdict.warn h2 { color: var(--warn); }
+.verdict p { margin: 8px 0 0; max-width: 34em; }
+.rows { margin: 0 20px; border-top: 1px solid var(--line); }
+.kv { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 16px; }
+.kv > span:first-child { color: var(--body); }
+.kv > span:last-child { color: var(--ink); text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.kv > span.good { color: var(--good); font-weight: 600; } .kv > span.warn { color: var(--warn); font-weight: 600; }
+.kv > span.bad { color: var(--bad); font-weight: 600; } .kv > span.unknown { color: var(--muted); }
+.kv .sub { display: block; font-size: 13.5px; color: var(--muted); font-weight: 400; }
+.bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-right: 8px; vertical-align: -1px; }
+.bars i { width: 4px; border-radius: 1px; background: var(--line-strong); }
+.bars i.on { background: var(--ink); }
 
 /* ---------- settings ---------- */
-.setting { padding: 16px; }
-.setting + .setting { border-top: 1px solid var(--line-2); }
-.setting h3 { font-size: 16px; } .setting p { margin: 4px 0 12px; font-size: 14px; }
-.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 0; font-size: 15px; color: var(--ink); }
-.switch { position: relative; width: 46px; height: 28px; flex: none; }
+.setting { margin: 0 20px; padding: 2px 0 0; }
+.setting p { margin: 0 0 14px; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; color: var(--ink); }
+.switch { position: relative; width: 51px; height: 31px; flex: none; }
 .switch input { opacity: 0; width: 0; height: 0; }
-.switch span { position: absolute; inset: 0; border-radius: 14px; background: var(--line); transition: background .2s; }
-.switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
-                      box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
-.switch input:checked + span { background: var(--accent); } .switch input:checked + span::after { transform: translateX(18px); }
-.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.switch span { position: absolute; inset: 0; border-radius: 16px; background: var(--line-strong); transition: background .2s; }
+.switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff;
+                      box-shadow: 0 1px 3px rgba(20,20,19,.3); transition: transform .2s; }
+.switch input:checked + span { background: var(--accent); } .switch input:checked + span::after { transform: translateX(20px); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .stack { display: grid; gap: 10px; }
-.steps { margin: 8px 0 0; padding-left: 20px; font-size: 14px; } .steps li { margin: 4px 0; }
+.steps { margin: 4px 0 0; padding-left: 22px; } .steps li { margin: 6px 0; }
+.on-label { color: var(--good); font-weight: 600; }
 
 /* ---------- sheet / modal / toast ---------- */
-.scrim { position: fixed; inset: 0; z-index: 50; background: rgba(10,37,64,.35); display: flex; align-items: flex-end; justify-content: center;
-         animation: fade .15s ease-out; }
-.sheet { width: min(560px, 100%); margin: 0 8px calc(env(safe-area-inset-bottom) + 8px); animation: up .2s cubic-bezier(.2,.8,.2,1); }
-.sheet .group { background: var(--surface); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow-lg); }
-.sheet .title { padding: 14px 16px 10px; font-size: 13px; color: var(--muted); text-align: center; border-bottom: 1px solid var(--line-2); }
-.sheet .act { display: block; width: 100%; padding: 16px; font-size: 17px; color: var(--accent); text-align: center; }
-.sheet .act + .act { border-top: 1px solid var(--line-2); }
-.sheet .act.danger { color: #DF1B41; } .sheet .cancel { margin-top: 8px; font-weight: 600; }
-.modal { width: min(420px, calc(100% - 32px)); margin: auto; padding: 20px; animation: up .2s cubic-bezier(.2,.8,.2,1); }
+.scrim { position: fixed; inset: 0; z-index: 50; background: rgba(20,20,19,.4); display: flex; align-items: flex-end; justify-content: center; animation: fade .15s ease-out; }
+.sheet { width: min(560px, 100%); margin: 0 8px calc(env(safe-area-inset-bottom) + 8px); animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.sheet .group { background: var(--surface); border-radius: 14px; overflow: hidden; }
+.sheet .title { padding: 14px 16px 12px; font-size: 14px; color: var(--muted); text-align: center; border-bottom: 1px solid var(--line); }
+.sheet .act { display: block; width: 100%; padding: 16px; font-size: 18px; color: var(--accent); text-align: center; }
+.sheet .act + .act { border-top: 1px solid var(--line); }
+.sheet .act.danger { color: var(--bad); } .sheet .cancel { margin-top: 8px; } .sheet .cancel .act { font-weight: 600; color: var(--ink); }
 .scrim.center { align-items: center; }
-.modal h3 { margin-bottom: 12px; } .modal .btn-row { justify-content: flex-end; margin-top: 16px; }
-#toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 84px); transform: translateX(-50%) translateY(20px);
-         z-index: 60; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14.5px; font-weight: 500;
-         box-shadow: var(--shadow-lg); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100vw - 32px); }
+.modal { width: min(420px, calc(100% - 32px)); margin: auto; padding: 22px; background: var(--surface); border-radius: 16px; animation: up .22s cubic-bezier(.2,.8,.2,1); }
+.modal h3 { font: 500 22px var(--serif); margin-bottom: 12px; } .modal .btn-row { justify-content: flex-end; margin-top: 18px; }
+#toast { position: fixed; left: 50%; bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 20px); transform: translateX(-50%) translateY(12px);
+         z-index: 60; background: var(--ink); color: var(--bg); padding: 11px 18px; border-radius: 12px; font-size: 15px; font-weight: 500;
+         opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100vw - 32px); }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 @keyframes fade { from { opacity: 0; } } @keyframes up { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
-@media (min-width: 760px) { .grid { grid-template-columns: repeat(3, 1fr); } }
 </style>
 </head>
 <body>
-<div class="topline" aria-hidden="true"></div>
 <div id="app">
   <div id="offline" role="status" hidden></div>
   <main id="view" tabindex="-1"></main>
@@ -260,6 +242,7 @@ const ICONS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  compose: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8l-4 1 1-4z"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
 };
 function icon(name, size = 24, stroke = 2) {
@@ -320,14 +303,14 @@ async function wipeLocal() {
 }
 
 /* ================= formatting ================= */
-const PALETTE = [["#635BFF", "#EEEDFF"], ["#0073E6", "#DFF0FF"], ["#D6336C", "#FFE3EC"], ["#B35900", "#FFEFD6"],
-                 ["#0E7C66", "#D6F5EC"], ["#7048E8", "#EFE7FF"], ["#C2255C", "#FFE0EB"], ["#1C7ED6", "#E0EFFF"]];
+// Anthropic's secondary colors: oat, cactus, heather, coral, periwinkle, iris
+const PALETTE = ["#E3DACC", "#BCD1CA", "#CBCADB", "#EBCECE", "#CDE2FB", "#DFDBFD"];
 function avatar(conv, cls = "") {
   let hsh = 0; for (const ch of conv.peer || "?") hsh = (hsh * 31 + ch.codePointAt(0)) >>> 0;
-  const [fg, bg] = PALETTE[hsh % PALETTE.length];
+  const bg = PALETTE[hsh % PALETTE.length];
   const label = (conv.display || conv.peer || "?").replace(/^\+/, "");
   const first = /^\d/.test(label) ? "#" : [...label][0].toUpperCase();
-  return h("div", {class: "avatar " + cls, style: `color:${fg};background:${matchMedia("(prefers-color-scheme: dark)").matches ? fg + "33" : bg}`, "aria-hidden": "true"}, first);
+  return h("div", {class: "avatar " + cls, style: `background:${bg}`, "aria-hidden": "true"}, first);
 }
 function fmtListTime(iso) {
   if (!iso) return "";
@@ -394,7 +377,7 @@ function modal(title, body, buttons) {
   return new Promise(resolve => {
     const close = v => { scrim.remove(); resolve(v); };
     const scrim = h("div", {class: "scrim center", onclick: e => { if (e.target === scrim) close(null); }},
-      h("div", {class: "card modal", role: "dialog", "aria-label": title}, h("h3", {}, title), body,
+      h("div", {class: "modal", role: "dialog", "aria-label": title}, h("h3", {}, title), body,
         h("div", {class: "btn-row"}, buttons.map(b => h("button", {class: "btn " + (b.cls || ""), onclick: () => close(b.value)}, b.label)))));
     document.body.append(scrim);
     const first = scrim.querySelector("input,textarea"); if (first) setTimeout(() => first.focus(), 50);
@@ -422,24 +405,24 @@ function paintOffline() {
   const el = document.getElementById("offline");
   el.hidden = S.online;
   if (!S.online) el.replaceChildren(icon("wifioff", 18), h("span", {},
-    h("b", {}, "Offline. "), `Can't reach your Pi, so dongle status is unknown. Showing texts saved on this phone${S.lastSync ? ` (updated ${ago(S.lastSync)})` : ""}.`));
+    `Can't reach your Pi, so the dongle's state is unknown. You're seeing texts saved on this phone${S.lastSync ? `, last updated ${ago(S.lastSync)}` : ""}.`));
 }
 window.addEventListener("online", () => refresh());
 window.addEventListener("offline", () => setOnline(false));
 
 /* ================= overall health ================= */
 function health() {
-  if (!S.online) return {tone: "offline", badge: "bad", short: "Pi unreachable", title: "Can't reach your Pi",
-    text: `You're offline or the Pi is down. The dongle may be fine, but this phone can't check.${S.lastSync ? ` Last heard from it ${ago(S.lastSync)}.` : ""}`};
+  if (!S.online) return {tone: "offline", line: "Can't reach your Pi.", title: "Can't reach your Pi",
+    text: `This phone is offline or the Pi is down. The dongle may be fine, but there's no way to check from here.${S.lastSync ? ` Last heard from ${ago(S.lastSync)}.` : ""}`};
   const st = S.status, d = st ? st.dongle : (S.brief ? {connected: S.brief.modem, registered: S.brief.registered, volte: S.brief.volte} : null);
-  if (!d) return {tone: "warn", badge: "neutral", short: "Checking…", title: "Checking…", text: ""};
-  if (!d.connected) return {tone: "bad", badge: "bad", short: "Dongle offline", title: "Dongle disconnected",
-    text: "The Pi is online but can't talk to the dongle. Check the USB cable and power." + (st && st.gateway.error ? ` (${st.gateway.error})` : "")};
-  if (!d.registered) return {tone: "warn", badge: "warn", short: "No service", title: "No cell service", text: "The dongle is searching for a network."};
-  if (!d.volte) return {tone: "warn", badge: "warn", short: "VoLTE off", title: "VoLTE not signed in",
-    text: "Registered, but texts won't arrive until VoLTE signs in. That usually happens within 3 minutes."};
-  return {tone: "ok", badge: "ok", short: "Online", title: "Everything's working",
-    text: `Roaming${d.carrier ? " on " + d.carrier : ""} with VoLTE. New texts arrive within about 10 seconds.`};
+  if (!d) return {tone: "checking", line: "Checking the dongle…", title: "Checking the dongle…", text: ""};
+  if (!d.connected) return {tone: "bad", line: "The dongle is disconnected.", title: "The dongle is disconnected",
+    text: "The Pi is running but can't talk to the dongle. Check its USB cable, or unplug it for 5 seconds and plug it back in." + (st && st.gateway.error ? ` The Pi reports: ${st.gateway.error}.` : "")};
+  if (!d.registered) return {tone: "warn", line: "The dongle has no cell service.", title: "No cell service", text: "The dongle is searching for a network. This usually takes a minute or two after it starts."};
+  if (!d.volte) return {tone: "warn", line: "Waiting for VoLTE, so texts can't arrive yet.", title: "Waiting for VoLTE",
+    text: "The dongle is on the network, but texts only arrive once VoLTE signs in. That usually happens within 3 minutes."};
+  return {tone: "ok", line: `Receiving texts${d.carrier ? ` on ${d.carrier}` : ""}.`, title: "Receiving texts",
+    text: `The dongle is roaming${d.carrier ? ` on ${d.carrier}` : ""} with VoLTE signed in. New texts show up here within about 10 seconds.`};
 }
 
 /* ================= router ================= */
@@ -475,7 +458,7 @@ function paintTabs(r) {
     const [ic, label] = defs[b.dataset.tab];
     const kids = [icon(ic), h("span", {}, label)];
     if (b.dataset.tab === "/" && S.unread) kids.push(h("span", {class: "dot"}, S.unread > 99 ? "99+" : S.unread));
-    if (b.dataset.tab === "/status") { const hl = health(); if (hl.tone !== "ok") kids.push(h("span", {class: "dot", style: "min-width:9px;width:9px;height:9px;padding:0;top:2px"})); }
+    if (b.dataset.tab === "/status") { const tone = health().tone; if (tone !== "ok" && tone !== "checking") kids.push(h("span", {class: "dot alert", "aria-label": "needs attention"})); }
     b.replaceChildren(...kids);
     b.classList.toggle("on", b.dataset.tab === active);
     b.onclick = () => go(b.dataset.tab);
@@ -486,16 +469,17 @@ function paintTabs(r) {
 const Inbox = {
   mount(view) {
     view.dataset.view = "inbox";
-    this.pill = h("button", {class: "status-pill", onclick: () => go("/status")});
-    this.input = h("input", {class: "field", type: "search", placeholder: "Search texts", "aria-label": "Search texts", value: S.search,
+    this.status = h("button", {class: "statusline", onclick: () => go("/status")});
+    this.input = h("input", {class: "field", type: "search", placeholder: "Search", "aria-label": "Search texts", value: S.search,
       oninput: () => { S.search = this.input.value; this.search(); }});
     this.codeSlot = h("div");
     this.list = h("div");
     view.replaceChildren(
-      h("header", {class: "page-head"}, h("h1", {}, "Messages"), this.pill),
+      h("header", {class: "page-head"}, h("h1", {}, "Messages"),
+        h("button", {class: "icon-btn accent", "aria-label": "New message", onclick: () => go("/new")}, icon("compose", 26))),
+      this.status,
       h("div", {class: "search"}, icon("search"), this.input),
-      this.codeSlot, this.list,
-      h("button", {class: "fab", onclick: () => go("/new")}, icon("pencil", 20), "New"));
+      this.codeSlot, this.list);
     this.update();
   },
   searchTimer: null,
@@ -511,43 +495,41 @@ const Inbox = {
   update() {
     if (!this.list || !this.list.isConnected) return;
     const hl = health();
-    this.pill.className = "status-pill badge " + hl.badge;
-    this.pill.replaceChildren(h("span", {class: "pulse"}), hl.short);
-    this.pill.setAttribute("aria-label", "Status: " + hl.title);
-    // latest code
+    this.status.hidden = hl.tone === "offline";            // the offline banner already says it
+    this.status.className = "statusline" + (hl.tone === "ok" || hl.tone === "checking" ? "" : " problem");
+    this.status.textContent = hl.line;
     const c = S.code;
     if (c && !S.search) {
-      this.codeSlot.replaceChildren(h("div", {class: "card code-card"},
+      this.codeSlot.replaceChildren(h("div", {class: "code-card"},
+        h("button", {class: "from", onclick: () => go("/c/" + encodeURIComponent(c.peer))},
+          h("span", {}, `Code from ${c.from}`), h("span", {}, ago(c.at))),
         h("div", {class: "row"},
-          h("button", {style: "text-align:left;flex:1;min-width:0", onclick: () => go("/c/" + encodeURIComponent(c.peer))},
-            h("div", {class: "label"}, `Verification code · ${c.from} · ${ago(c.at)}`),
-            h("div", {class: "digits"}, c.code)),
-          h("button", {class: "btn primary", onclick: () => copy(c.code, `Copied ${c.code}`)}, icon("copy", 18), "Copy"))));
+          h("span", {class: "digits"}, c.code),
+          h("button", {class: "btn primary", onclick: () => copy(c.code, `Copied ${c.code}`)}, "Copy"))));
     } else this.codeSlot.replaceChildren();
-    // conversations
     let convs = S.convs;
     if (S.searchHits) convs = convs.filter(x => S.searchHits.includes(x.peer));
     if (!convs.length) {
       this.list.replaceChildren(h("div", {class: "empty"},
         h("h3", {}, S.search ? "No matches" : "No texts yet"),
-        h("div", {}, S.search ? "Try a different word or number." : "Texts sent to your China Telecom number show up here.")));
+        h("div", {}, S.search ? "Try a different word or number." : "Texts sent to your China Telecom number will appear here.")));
       return;
     }
-    this.list.replaceChildren(h("div", {class: "card list"}, convs.map(cv => {
+    this.list.replaceChildren(h("div", {class: "list"}, convs.map(cv => {
       const preview = (cv.last_direction === "out" ? (cv.last_status === "failed" ? "Not sent: " : "You: ") : "") + (cv.last_text || "");
       const open = () => go("/c/" + encodeURIComponent(cv.peer));
       return h("div", {class: "conv" + (cv.unread ? " unread" : ""), role: "button", tabindex: "0",
           "aria-label": `${cv.display}${cv.unread ? `, ${cv.unread} unread` : ""}`, onclick: open,
           onkeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }},
-          avatar(cv),
-          h("div", {class: "main"},
-            h("div", {class: "top"}, h("span", {class: "name"}, cv.display),
-              h("span", {class: "flags"}, cv.pinned ? icon("pin", 14) : null, cv.muted ? icon("mute", 14) : null),
-              h("span", {class: "time"}, fmtListTime(cv.last_at))),
-            h("div", {class: "preview"},
-              h("span", {class: "txt"}, preview),
-              cv.last_code && cv.last_direction === "in" ? h("span", {class: "code-chip"}, cv.last_code) : null,
-              cv.unread ? h("span", {class: "count"}, cv.unread) : null)),
+        avatar(cv),
+        h("div", {class: "main"},
+          h("div", {class: "top"}, h("span", {class: "name"}, cv.display),
+            h("span", {class: "flags"}, cv.pinned ? icon("pin", 15) : null, cv.muted ? icon("mute", 15) : null),
+            h("span", {class: "time"}, fmtListTime(cv.last_at))),
+          h("div", {class: "preview"},
+            h("span", {class: "txt"}, preview),
+            cv.last_code && cv.last_direction === "in" ? h("span", {class: "code-inline"}, cv.last_code) : null,
+            cv.unread ? h("span", {class: "count"}, cv.unread) : null)),
         h("button", {class: "icon-btn more", "aria-label": "More actions", onclick: e => { e.stopPropagation(); convActions(cv); }}, icon("more", 20)));
     })));
   },
@@ -596,9 +578,9 @@ function makeComposer({getTo, onSent, withTo, initialTo}) {
     const info = smsInfo(ta.value);
     const canSend = S.online && S.canSend !== false;
     sendBtn.disabled = !ta.value.trim() || !canSend || (withTo && !toInput.value.trim());
-    left.textContent = !S.online ? "Offline: can't send right now." : S.canSend === false ? "Sending is turned off on the Pi." :
-      "Roaming texts may be charged by your carrier.";
-    right.textContent = info.parts ? `${info.parts > 1 ? info.parts + " texts · " : ""}${info.left} left${info.unicode ? " · Unicode" : ""}` : "";
+    left.textContent = !S.online ? "Can't send while your Pi is unreachable." : S.canSend === false ? "Sending is turned off on the Pi." :
+      "Your carrier may charge for roaming texts.";
+    right.textContent = !info.parts ? "" : info.parts > 1 ? `${info.parts} texts, ${info.left} characters left` : `${info.left} characters left`;
   };
   const send = async () => {
     const text = ta.value, to = withTo ? toInput.value : getTo();
@@ -673,11 +655,11 @@ const Thread = {
       nodes.push(h("div", {class: "msg" + (out ? " out" : "") + (m.status === "failed" ? " failed" : "")},
         h("button", {class: "bubble", onclick: () => this.msgActions(m)}, m.text),
         !out && m.code ? h("button", {class: "copy-code", onclick: () => copy(m.code, `Copied ${m.code}`), "aria-label": `Copy code ${m.code}`},
-          m.code, h("small", {}, "Copy")) : null,
+          h("b", {}, m.code), h("span", {}, "Copy")) : null,
         !m.complete ? h("div", {class: "incomplete"}, "Some parts of this text never arrived.") : null,
-        h("div", {class: "meta"}, fmtClock(m.sent_utc), status ? h("span", {}, "· " + status) : null,
+        h("div", {class: "meta"}, h("span", {}, fmtClock(m.sent_utc)), status ? h("span", {}, status) : null,
           m.status === "failed" ? h("button", {class: "retry", onclick: () => this.retry(m)}, "Retry") : null,
-          m.status === "failed" && m.error ? h("span", {title: m.error}, "ⓘ") : null)));
+          m.status === "failed" && m.error ? h("span", {}, m.error) : null)));
     }
     this.box.replaceChildren(...nodes);
     if (nearEnd || !soft) this.scrollEnd();
@@ -738,62 +720,55 @@ const Compose = {
 };
 
 /* ================= Status ================= */
+function kv(k, v) { return h("div", {class: "kv"}, h("span", {}, k), v && v.nodeType ? v : h("span", {}, String(v))); }
+function val(cls, text, sub) { return h("span", {class: cls}, text, sub ? h("span", {class: "sub"}, sub) : null); }
 const Status = {
   mount(view) {
     view.dataset.view = "status";
     this.body = h("div");
-    this.updated = h("span", {style: "font-size:13px;color:var(--muted)"});
+    this.updated = h("p", {class: "group-note"});
     view.replaceChildren(h("header", {class: "page-head"}, h("h1", {}, "Status"),
-      h("button", {class: "btn", onclick: () => this.load(true)}, "Refresh")), this.body,
-      h("div", {style: "text-align:center;margin:16px"}, this.updated));
+      h("button", {class: "btn quiet", onclick: () => this.load(true)}, "Refresh")), this.body, this.updated);
     this.update(); this.load();
   },
   async load(manual) {
-    try { S.status = await api("GET", "api/status"); } catch (e) { if (manual) toast(e.message); }
+    try { S.status = await api("GET", "api/status"); if (manual) toast("Updated"); } catch (e) { if (manual) toast(e.message); }
     this.update(); paintTabs(currentRoute());
   },
   update() {
     if (!this.body || !this.body.isConnected) return;
-    const hl = health(), st = S.status, d = st && st.dongle;
-    const orbIcon = hl.tone === "ok" ? "check" : hl.tone === "offline" ? "wifioff" : "alert";
-    const parts = [h("div", {class: "card hero " + hl.tone},
-      h("div", {class: "state"}, h("div", {class: "orb"}, icon(orbIcon, 22, 2.4)), h("div", {}, h("h2", {}, hl.title), h("p", {}, hl.text))))];
-    this.updated.textContent = S.online ? (st ? `Dongle checked ${ago(d.checked)}` : "") : `Showing the last known status from ${ago(S.lastSync)}`;
+    const hl = health(), st = S.status, d = st && st.dongle, stale = !S.online;
+    const parts = [h("div", {class: "verdict " + hl.tone}, h("h2", {}, hl.title), hl.text ? h("p", {}, hl.text) : null)];
+    this.updated.textContent = stale ? `These are the last known details, from ${ago(S.lastSync)}.` : st && d.checked ? `Dongle checked ${ago(d.checked)}.` : "";
     if (st) {
-      const stale = !S.online;
+      const unk = () => val("unknown", "Unknown");
+      const live = !stale && d.connected;
       const bars = d.signal == null ? 0 : d.signal >= 20 ? 4 : d.signal >= 15 ? 3 : d.signal >= 10 ? 2 : d.signal > 0 ? 1 : 0;
-      const tag = (on, yes, no) => h("span", {class: "badge " + (stale ? "neutral" : on ? "ok" : "warn")}, stale ? "Unknown" : on ? yes : no);
-      parts.push(h("div", {class: "grid"},
-        h("div", {class: "card stat"}, h("div", {class: "k"}, "Network"),
-          h("div", {class: "v"}, stale || !d.connected ? "—" : d.registered ? (d.carrier || "Registered") : "Searching"),
-          h("div", {class: "d"}, stale ? "Can't reach the Pi" : d.registration || "")),
-        h("div", {class: "card stat"}, h("div", {class: "k"}, "Signal"),
-          h("div", {class: "v"}, h("span", {class: "bars", "aria-hidden": "true"}, [6, 10, 14, 19].map((ht, i) => h("i", {class: !stale && i < bars ? "on" : "", style: `height:${ht}px`}))),
-            stale || d.signal == null ? "—" : `${d.signal}/31`),
-          h("div", {class: "d"}, stale ? "" : ["No signal", "Weak", "Fair", "Good", "Excellent"][bars])),
-        h("div", {class: "card stat"}, h("div", {class: "k"}, "VoLTE"), h("div", {class: "v", style: "margin-top:10px"}, tag(d.volte, "Signed in", "Not signed in")),
-          h("div", {class: "d"}, "Needed to receive texts")),
-        h("div", {class: "card stat"}, h("div", {class: "k"}, "Dongle"), h("div", {class: "v", style: "margin-top:10px"}, tag(d.connected, "Connected", "Disconnected")),
-          h("div", {class: "d"}, d.port || "")),
-        h("div", {class: "card stat"}, h("div", {class: "k"}, "SIM storage"),
-          h("div", {class: "v"}, d.storage ? `${d.storage.used} / ${d.storage.total}` : "—"),
-          h("div", {class: "meter"}, h("i", {style: `width:${d.storage ? Math.round(100 * d.storage.used / d.storage.total) : 0}%`}))),
-        h("div", {class: "card stat"}, h("div", {class: "k"}, "Data used"),
-          h("div", {class: "v"}, stale || d.data_sent == null ? "—" : fmtBytes(d.data_sent + (d.data_received || 0))),
-          h("div", {class: "d"}, "VoLTE signaling only, no internet"))));
-      parts.push(h("div", {class: "section-title", style: "margin:22px 20px 8px"}, "Gateway"),
-        h("div", {class: "card rows"},
+      const sending = !st.sending.allowed ? "Turned off" : st.sending.per_hour_limit
+        ? `${st.sending.used_last_hour} of ${st.sending.per_hour_limit} this hour` : `${st.sending.used_last_hour} this hour, no limit`;
+      parts.push(
+        h("h2", {class: "group-title"}, "Dongle"),
+        h("div", {class: "rows"},
+          kv("Connection", stale ? unk() : d.connected ? val("good", "Connected", d.port) : val("bad", "Disconnected")),
+          kv("Network", !live ? unk() : d.registered ? val("", d.carrier || "Registered", d.registration) : val("warn", "Searching")),
+          kv("Signal", !live || d.signal == null ? unk() : h("span", {},
+            h("span", {class: "bars", "aria-hidden": "true"}, [5, 8, 11, 14].map((ht, i) => h("i", {class: i < bars ? "on" : "", style: `height:${ht}px`}))),
+            `${["None", "Weak", "Fair", "Good", "Excellent"][bars]}, ${d.signal} of 31`)),
+          kv("VoLTE", !live ? unk() : d.volte ? val("good", "Signed in") : val("warn", "Not signed in", "Texts can't arrive until it signs in")),
+          kv("SIM storage", !live || !d.storage ? unk() : `${d.storage.used} of ${d.storage.total} slots used`),
+          kv("Data used", !live || d.data_sent == null ? unk() : val("", fmtBytes(d.data_sent + (d.data_received || 0)), "VoLTE signaling only, no internet"))),
+        h("h2", {class: "group-title"}, "Gateway"),
+        h("div", {class: "rows"},
           kv("Texts received", st.counts.received), kv("Texts sent", st.counts.sent),
-          kv("Last text", st.counts.last_received ? ago(st.counts.last_received) : "—"),
-          kv("Sending", st.sending.allowed ? `${st.sending.used_last_hour} of ${st.sending.per_hour_limit} this hour` : "Turned off"),
-          kv("Notification devices", st.push.available ? st.push.devices : "Unavailable"),
-          kv("Uptime", fmtUptime(st.gateway.uptime_s)), kv("Version", st.gateway.version),
-          d.apn_fixed_at ? kv("Safety", `APN reset to ims ${ago(d.apn_fixed_at)}`) : null));
+          kv("Last text", st.counts.last_received ? ago(st.counts.last_received) : "None yet"),
+          kv("Sending", sending),
+          kv("Devices with notifications", st.push.available ? st.push.devices : "Unavailable"),
+          kv("Running for", fmtUptime(st.gateway.uptime_s)), kv("Version", st.gateway.version),
+          d.apn_fixed_at ? kv("Safety check", `APN reset to ims ${ago(d.apn_fixed_at)}`) : null));
     }
     this.body.replaceChildren(...parts);
   },
 };
-function kv(k, v) { return h("div", {class: "kv"}, h("span", {}, k), h("span", {}, String(v))); }
 
 /* ================= Settings ================= */
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -807,34 +782,55 @@ async function pushState() {
   const sub = await reg.pushManager.getSubscription();
   return {state: sub ? "on" : "off", sub, reg};
 }
+const LIMITS = [0, 10, 20, 50, 100];
 const Settings = {
   mount(view) {
     view.dataset.view = "settings";
+    this.lastPush = null;
     this.push = h("div", {class: "setting"});
+    this.sending = h("div", {class: "setting"});
     view.replaceChildren(h("header", {class: "page-head"}, h("h1", {}, "Settings")),
-      h("div", {class: "section"},
-        h("div", {class: "section-title"}, "Notifications"), h("div", {class: "card"}, this.push),
-        h("div", {class: "section-title"}, "Messages"),
-        h("div", {class: "card"}, h("div", {class: "setting"}, h("h3", {}, "Mark everything as read"),
-          h("p", {}, "Clears all unread badges."),
-          h("button", {class: "btn", onclick: async () => { try { await api("POST", "api/read-all"); await refresh(); toast("All caught up"); } catch (e) { toast(e.message); } }}, "Mark all read"))),
-        h("div", {class: "section-title"}, "Security"),
-        h("div", {class: "card"}, this.passwordForm(),
-          h("div", {class: "setting"}, h("h3", {}, "Sign out"), h("p", {}, "Signing out also removes the texts saved on this phone for offline use."),
-            h("div", {class: "btn-row"},
-              h("button", {class: "btn", onclick: () => signOut()}, "Sign out"),
-              h("button", {class: "btn danger", onclick: async () => {
-                if (!await confirmDanger("Sign out everywhere?", "Every phone and browser signed in to your inbox will need the password again.", "Sign out all")) return;
-                try { await api("POST", "api/logout-all"); } catch {} await wipeLocal(); location.replace("login"); }}, "Sign out everywhere")))),
-        h("div", {class: "section-title"}, "About"),
-        h("div", {class: "card"}, kv("App", "Texts · smsgate __VERSION__"), kv("Installed as app", standalone() ? "Yes" : "No (browser tab)"),
-          h("div", {class: "kv"}, h("span", {}, "Source"), h("a", {href: "https://github.com/JackWangCA/dji-sms-gateway", target: "_blank", rel: "noopener", style: "color:var(--accent)"}, "GitHub")))));
+      h("h2", {class: "group-title"}, "Notifications"), this.push,
+      h("h2", {class: "group-title"}, "Sending"), this.sending,
+      h("h2", {class: "group-title"}, "Messages"),
+      h("div", {class: "setting"}, h("p", {}, "Clear every unread badge at once."),
+        h("button", {class: "btn", onclick: async () => { try { await api("POST", "api/read-all"); await refresh(); toast("Marked all as read"); } catch (e) { toast(e.message); } }}, "Mark all as read")),
+      h("h2", {class: "group-title"}, "Password"), this.passwordForm(),
+      h("h2", {class: "group-title"}, "Signing out"),
+      h("div", {class: "setting"}, h("p", {}, "Signing out also removes the texts saved on this phone for offline use."),
+        h("div", {class: "btn-row"},
+          h("button", {class: "btn", onclick: () => signOut()}, "Sign out"),
+          h("button", {class: "btn danger", onclick: async () => {
+            if (!await confirmDanger("Sign out everywhere?", "Every phone and browser signed in to Texts will need the password again.", "Sign out everywhere")) return;
+            try { await api("POST", "api/logout-all"); } catch {} await wipeLocal(); location.replace("login"); }}, "Sign out everywhere"))),
+      h("h2", {class: "group-title"}, "About"),
+      h("div", {class: "rows"}, kv("Version", "smsgate __VERSION__"), kv("Opened from", standalone() ? "Home Screen" : "Browser tab"),
+        kv("Source code", h("a", {href: "https://github.com/JackWangCA/dji-sms-gateway", target: "_blank", rel: "noopener", style: "color:var(--accent);font-weight:600"}, "GitHub"))));
+    this.paintSending();
+    if (S.online) api("GET", "api/status").then(s => { S.status = s; this.paintSending(); }).catch(() => {});
     this.update();
+  },
+  paintSending() {
+    const box = this.sending, st = S.status;
+    if (!box || !box.isConnected) return;
+    if (!st) { box.replaceChildren(h("p", {}, S.online ? "Loading…" : "Available when your Pi is reachable.")); return; }
+    if (!st.sending.allowed) { box.replaceChildren(h("p", {}, "Sending is turned off on the Pi. Run sudo smsgate setup on the Pi to turn it on.")); return; }
+    const limit = st.sending.per_hour_limit;
+    const opts = LIMITS.includes(limit) ? LIMITS : [...LIMITS, limit].sort((a, b) => a - b);
+    const sel = h("select", {class: "field", "aria-label": "Sending limit", disabled: !S.online},
+      opts.map(n => h("option", {value: String(n)}, n ? `Up to ${n} texts an hour` : "No limit")));
+    sel.value = String(limit);
+    sel.onchange = async () => {
+      const n = Number(sel.value);
+      try { await api("POST", "api/sending", {per_hour: n}); st.sending.per_hour_limit = n; toast(n ? `Limit set to ${n} texts an hour` : "Sending limit removed"); }
+      catch (e) { toast(e.message); sel.value = String(st.sending.per_hour_limit); }
+    };
+    box.replaceChildren(h("p", {}, "Your carrier may charge for texts sent while roaming. A limit stops a runaway loop from sending hundreds."), sel);
   },
   passwordForm() {
     const cur = h("input", {class: "field", type: "password", autocomplete: "current-password", placeholder: "Current password", "aria-label": "Current password"});
-    const nw = h("input", {class: "field", type: "password", autocomplete: "new-password", placeholder: "New password (8+ characters)", "aria-label": "New password"});
-    return h("div", {class: "setting"}, h("h3", {}, "Change password"), h("p", {}, "Other devices will be signed out."),
+    const nw = h("input", {class: "field", type: "password", autocomplete: "new-password", placeholder: "New password, 8 or more characters", "aria-label": "New password"});
+    return h("div", {class: "setting"}, h("p", {}, "Changing it signs out your other devices."),
       h("div", {class: "stack"}, cur, nw, h("button", {class: "btn primary", onclick: async () => {
         try { await api("POST", "api/password", {current: cur.value, new: nw.value}); cur.value = nw.value = ""; toast("Password changed"); }
         catch (e) { toast(e.message); } }}, "Change password")));
@@ -842,47 +838,49 @@ const Settings = {
   async update() {
     if (!this.push || !this.push.isConnected) return;
     const p = await pushState().catch(() => ({state: "unsupported"}));
-    const hide = localStorage.getItem("hideContent") === "1";
     const box = this.push;
+    if (p.state === this.lastPush && p.state !== "on") return;   // avoid rebuilding while you read or tap
+    if (p.state === "on" && this.lastPush === "on" && box.childElementCount) return;
+    this.lastPush = p.state;
     if (p.state === "needs-install") {
-      box.replaceChildren(h("h3", {}, "Add Texts to your Home Screen"),
-        h("p", {}, "iPhone only allows notifications from apps on the Home Screen:"),
-        h("ol", {class: "steps"}, h("li", {}, "Tap the Share button in Safari."), h("li", {}, "Choose “Add to Home Screen”."),
+      box.replaceChildren(h("p", {}, "iPhone only sends notifications to apps on the Home Screen."),
+        h("ol", {class: "steps"}, h("li", {}, "Tap the Share button in Safari."), h("li", {}, "Choose Add to Home Screen."),
           h("li", {}, "Open Texts from your Home Screen and come back here.")));
       return;
     }
-    if (p.state === "unsupported") { box.replaceChildren(h("h3", {}, "Not supported here"), h("p", {}, "This browser can't show notifications. Use Safari on iOS 16.4+ (from the Home Screen), Chrome, or Firefox.")); return; }
-    if (p.state === "blocked") { box.replaceChildren(h("h3", {}, "Notifications are blocked"), h("p", {}, isIOS ? "Allow them in the iPhone Settings app → Notifications → Texts." : "Allow notifications for this site in your browser settings.")); return; }
+    if (p.state === "unsupported") { box.replaceChildren(h("p", {}, "This browser can't show notifications. Use Safari on iOS 16.4 or later from the Home Screen, or Chrome or Firefox.")); return; }
+    if (p.state === "blocked") { box.replaceChildren(h("p", {}, isIOS ? "Notifications are blocked. Allow them in the Settings app under Notifications, then Texts." : "Notifications are blocked. Allow them for this site in your browser settings.")); return; }
     if (p.state === "off") {
-      box.replaceChildren(h("h3", {}, "Get notified about new texts"), h("p", {}, "Notifications come straight from your Pi through Apple's or your browser's push service."),
-        h("button", {class: "btn primary", onclick: () => enablePush()}, icon("bell", 18), "Turn on notifications"));
+      box.replaceChildren(h("p", {}, "Get a notification as soon as a text arrives. They come straight from your Pi."),
+        h("button", {class: "btn primary", onclick: () => enablePush()}, "Turn on notifications"));
       return;
     }
-    const sw = h("input", {type: "checkbox", checked: hide});
+    const hide = localStorage.getItem("hideContent") === "1";
+    const sw = h("input", {type: "checkbox"});
     sw.checked = hide;
     sw.onchange = async () => {
       localStorage.setItem("hideContent", sw.checked ? "1" : "0");
-      try { await api("POST", "api/push/settings", {endpoint: p.sub.endpoint, hide_content: sw.checked}); toast(sw.checked ? "Message text hidden" : "Message text shown"); } catch (e) { toast(e.message); }
+      try { await api("POST", "api/push/settings", {endpoint: p.sub.endpoint, hide_content: sw.checked}); toast(sw.checked ? "Text hidden on the lock screen" : "Text shown on the lock screen"); } catch (e) { toast(e.message); }
     };
-    box.replaceChildren(h("h3", {}, h("span", {class: "badge ok", style: "margin-right:8px"}, "On"), "Notifications for this device"),
-      h("label", {class: "toggle-row"}, h("span", {}, "Hide message text and codes on the lock screen"), h("span", {class: "switch"}, sw, h("span"))),
-      h("div", {class: "btn-row"},
-        h("button", {class: "btn", onclick: async () => { try { await api("POST", "api/push/test", {endpoint: p.sub.endpoint}); toast("Test sent"); } catch (e) { toast(e.message); } }}, "Send a test"),
-        h("button", {class: "btn danger", onclick: async () => { try { await api("POST", "api/push/unsubscribe", {endpoint: p.sub.endpoint}); } catch {} await p.sub.unsubscribe(); toast("Notifications off"); this.update(); }}, "Turn off")));
+    box.replaceChildren(h("p", {}, h("span", {class: "on-label"}, "On"), " for this device."),
+      h("label", {class: "toggle-row"}, h("span", {}, "Hide text and codes on the lock screen"), h("span", {class: "switch"}, sw, h("span"))),
+      h("div", {class: "btn-row", style: "margin-top:6px"},
+        h("button", {class: "btn", onclick: async () => { try { await api("POST", "api/push/test", {endpoint: p.sub.endpoint}); toast("Test notification sent"); } catch (e) { toast(e.message); } }}, "Send a test"),
+        h("button", {class: "btn danger", onclick: async () => { try { await api("POST", "api/push/unsubscribe", {endpoint: p.sub.endpoint}); } catch {} await p.sub.unsubscribe(); toast("Notifications turned off"); this.lastPush = null; this.update(); }}, "Turn off")));
   },
 };
 async function enablePush() {
   try {
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") { toast("Notifications weren't allowed"); return Settings.update(); }
+    if (perm !== "granted") { toast("Notifications weren't allowed"); Settings.lastPush = null; return Settings.update(); }
     const {key} = await api("GET", "api/push/key");
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToBytes(key)});
     await api("POST", "api/push/subscribe", {subscription: sub.toJSON(), hide_content: localStorage.getItem("hideContent") === "1",
       label: (isIOS ? "iPhone" : navigator.platform || "browser")});
-    toast("Notifications on");
+    toast("Notifications turned on");
   } catch (e) { toast(e.message || "Couldn't turn on notifications"); }
-  Settings.update();
+  Settings.lastPush = null; Settings.update();
 }
 async function signOut() { await wipeLocal(); document.getElementById("logout-form").submit(); }
 

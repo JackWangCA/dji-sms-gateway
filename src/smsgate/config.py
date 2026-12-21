@@ -21,7 +21,7 @@ DEFAULTS = {
         "poll_seconds": 10,
         "delete_after_saving": True,
         "allow_sending": True,
-        "max_sends_per_hour": 20,
+        "max_sends_per_hour": 0,     # 0 = no limit
     },
     "access": {
         "tailscale": "none",       # "serve" (your tailnet only), "funnel" (public internet) or "none"

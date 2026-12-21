@@ -1,13 +1,13 @@
 """App icons as PNG, drawn with the standard library (iOS needs PNG Home Screen icons).
 
-A violet-to-indigo gradient square with a white speech bubble. Cached after first render.
+A flat clay square with an ivory speech bubble (Anthropic's palette). Cached after first render.
 """
 import functools
 import struct
 import zlib
 
-TOP = (0x7A, 0x73, 0xFF)      # soft violet
-BOTTOM = (0x4B, 0x3F, 0xE0)   # deep indigo
+TOP = BOTTOM = (0xC6, 0x61, 0x3F)   # clay
+IVORY = (0xFA, 0xF9, 0xF5)
 
 
 def _png(width, height, rows):
@@ -57,7 +57,7 @@ def icon(size):
             a = _coverage(_rounded_rect_dist(x, y, cx, cy, hw, hh, r))
             if a < 1 and in_tail(x, y):
                 a = 1.0
-            px = [bg[k] + (255 - bg[k]) * a for k in range(3)]
+            px = [bg[k] + (IVORY[k] - bg[k]) * a for k in range(3)]
             if a > 0:
                 for dx, dy in dots:
                     d = ((x - dx) ** 2 + (y - dy) ** 2) ** 0.5 - dot_r

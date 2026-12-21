@@ -41,7 +41,7 @@ echo
 echo "smsgate $("$VENV/bin/smsgate" version | cut -d' ' -f2) installed."
 if [ -f /etc/smsgate/config.toml ]; then
   systemctl restart smsgate 2>/dev/null || true
-  echo "Existing settings kept; service restarted. Check with: smsgate status"
+  echo "Existing settings kept; service restarted. Check with: sudo smsgate status"
 else
   echo "Next: plug in the dongle, then run:  sudo smsgate setup"
 fi

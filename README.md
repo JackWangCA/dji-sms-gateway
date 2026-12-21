@@ -61,8 +61,8 @@ Run `sudo smsgate setup` again any time to change settings.
 
 | Command | What it does |
 |---|---|
-| `smsgate status` | Service, dongle, network, VoLTE, storage and data counter |
-| `smsgate texts [-n 10]` | Latest saved texts in the terminal |
+| `sudo smsgate status` | Service, dongle, network, VoLTE, storage and data counter |
+| `sudo smsgate texts [-n 10]` | Latest saved texts in the terminal |
 | `sudo smsgate setup` | First-run setup, or change settings |
 | `sudo smsgate passwd` | Reset the app password (signs everyone out) |
 | `sudo smsgate dongle check\|setup\|revert` | Modem status / apply the working config / restore its original settings |
@@ -132,8 +132,8 @@ and create a GitHub release. `smsgate update` installs the latest release.
 | Symptom | Cause / fix |
 |---|---|
 | Red blinking light, `CEREG 0,0` | No service. Usually the China Telecom profile got loaded: `sudo smsgate dongle setup`. |
-| Registered but VoLTE not signed in, no texts | Check `smsgate dongle check`: profile must be the CMCC one, and both APNs `ims`. Data-roaming permission must be on for the China Telecom account. |
+| Registered but VoLTE not signed in, no texts | Check `sudo smsgate dongle check`: profile must be the CMCC one, and both APNs `ims`. Data-roaming permission must be on for the China Telecom account. |
 | Long texts cut off | Parts that never arrived. They're saved with a note after 15 minutes. |
-| `smsgate status` says not responding | `journalctl -u smsgate -e` |
+| `sudo smsgate status` says not responding | `journalctl -u smsgate -e` |
 | No notifications on iPhone | Open the app from the Home Screen, not a Safari tab, then turn them on in Settings. iOS 16.4 or newer is needed, over HTTPS. |
 | `tailscale serve` fails about certificates | In the Tailscale admin console, turn on MagicDNS and HTTPS certificates (DNS page), then run `sudo smsgate setup` again. |

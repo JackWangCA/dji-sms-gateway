@@ -220,7 +220,7 @@ def cmd_setup(a):
     print("\n" + ("smsgate is running." if h else "smsgate didn't respond yet; check: journalctl -u smsgate -e"))
     for u in public_urls(cfg):
         print(f"  Inbox: {u}")
-    print("  Status: smsgate status    Logs: journalctl -u smsgate -f")
+    print("  Status: sudo smsgate status    Logs: journalctl -u smsgate -f")
 
 
 def cmd_status(a):
@@ -427,7 +427,11 @@ def main(argv=None):
     a = p.parse_args(argv)
     if a.config:
         C.CONFIG_PATH = a.config
-    sys.exit(a.fn(a) or 0)
+    try:
+        sys.exit(a.fn(a) or 0)
+    except PermissionError as e:
+        # settings and texts are readable only by root and the service
+        sys.exit(f"Permission denied: {e.filename}\nRun it with sudo:  sudo smsgate {' '.join(argv or sys.argv[1:])}")
 
 
 if __name__ == "__main__":

@@ -83,6 +83,9 @@ class Store:
             CREATE TABLE IF NOT EXISTS conversations(
                 peer TEXT PRIMARY KEY, name TEXT, pinned INTEGER DEFAULT 0, muted INTEGER DEFAULT 0);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE IF NOT EXISTS passkeys(
+                id TEXT PRIMARY KEY, rp_id TEXT, alg INTEGER, public_key BLOB,
+                sign_count INTEGER DEFAULT 0, name TEXT, created REAL, last_used REAL);
             CREATE TABLE IF NOT EXISTS push_subs(
                 endpoint TEXT PRIMARY KEY, p256dh TEXT, auth TEXT, created REAL,
                 hide_content INTEGER DEFAULT 0, label TEXT);
@@ -289,6 +292,30 @@ class Store:
     @staticmethod
     def _h(token):
         return hashlib.sha256(token.encode()).hexdigest()
+
+    # ------------------------------------------------------------ passkeys
+    def passkeys(self):
+        with self.db() as con:
+            return [dict(r) for r in con.execute(
+                "SELECT id, rp_id, name, created, last_used FROM passkeys ORDER BY created")]
+
+    def passkey(self, cid):
+        with self.db() as con:
+            r = con.execute("SELECT * FROM passkeys WHERE id=?", (cid,)).fetchone()
+        return dict(r) if r else None
+
+    def add_passkey(self, cid, rp_id, alg, public_key, sign_count, name):
+        with self.db() as con:
+            con.execute("INSERT OR REPLACE INTO passkeys VALUES(?,?,?,?,?,?,?,NULL)",
+                        (cid, rp_id, alg, public_key, sign_count, name, time.time()))
+
+    def used_passkey(self, cid, sign_count):
+        with self.db() as con:
+            con.execute("UPDATE passkeys SET sign_count=?, last_used=? WHERE id=?", (sign_count, time.time(), cid))
+
+    def delete_passkey(self, cid):
+        with self.db() as con:
+            return con.execute("DELETE FROM passkeys WHERE id=?", (cid,)).rowcount
 
     def new_session(self):
         token = secrets.token_urlsafe(32)

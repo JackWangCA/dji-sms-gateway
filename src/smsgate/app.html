@@ -85,6 +85,7 @@ h1, h2, h3 { color: var(--ink); margin: 0; }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .btn.primary:active { background: var(--accent-press); }
 .btn.danger { color: var(--bad); }
+.btn.small { padding: 7px 12px; font-size: 14px; flex: none; }
 .btn.quiet { border-color: transparent; background: none; color: var(--accent); padding: 0 8px; }
 .btn[disabled] { opacity: .4; pointer-events: none; }
 .icon-btn { width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink); }
@@ -874,6 +875,7 @@ const Settings = {
       h("h2", {class: "group-title"}, "Messages"),
       h("div", {class: "setting"}, h("p", {}, "Clear every unread badge at once."),
         h("button", {class: "btn", onclick: async () => { try { await api("POST", "api/read-all"); await refresh(); toast("Marked all as read"); } catch (e) { toast(e.message); } }}, "Mark all as read")),
+      h("h2", {class: "group-title"}, "Passkeys"), this.passkeys = h("div", {class: "setting"}),
       h("h2", {class: "group-title"}, "Password"), this.passwordForm(),
       h("h2", {class: "group-title"}, "Signing out"),
       h("div", {class: "setting"}, h("p", {}, "Signing out also removes the texts saved on this phone for offline use."),
@@ -885,7 +887,7 @@ const Settings = {
       h("h2", {class: "group-title"}, "About"),
       h("div", {class: "rows"}, kv("Version", "smsgate __VERSION__"), kv("Opened from", standalone() ? "Home Screen" : "Browser tab"),
         kv("Source code", h("a", {href: "https://github.com/JackWangCA/dji-sms-gateway", target: "_blank", rel: "noopener", style: "color:var(--accent);font-weight:600"}, "GitHub"))));
-    this.paintSending(); this.paintDongle();
+    this.paintSending(); this.paintDongle(); this.loadPasskeys();
     if (S.online) api("GET", "api/status").then(s => { S.status = s; this.paintSending(); this.paintDongle(); }).catch(() => {});
     this.update();
   },
@@ -918,6 +920,45 @@ const Settings = {
       catch (e) { toast(e.message); sel.value = String(st.sending.per_hour_limit); }
     };
     box.replaceChildren(h("p", {}, "Your carrier may charge for texts sent while roaming. A limit stops a runaway loop from sending hundreds."), sel);
+  },
+  async loadPasskeys() {
+    const box = this.passkeys;
+    if (!box) return;
+    if (!S.online) { box.replaceChildren(h("p", {}, "Available when your Pi is reachable.")); return; }
+    let r;
+    try { r = await api("GET", "api/passkeys"); } catch (e) { box.replaceChildren(h("p", {}, e.message)); return; }
+    if (!box.isConnected) return;
+    const supported = !!window.PublicKeyCredential && isSecureContext && r.here;
+    const list = r.passkeys.length ? h("div", {class: "rows", style: "margin:0 0 14px"}, r.passkeys.map(p =>
+      h("div", {class: "kv", style: "align-items:center"}, h("span", {}, p.name, h("span", {class: "sub"}, p.last_used ? `Last used ${ago(p.last_used * 1000)}` : `Added ${ago(p.created * 1000)}, not used yet`)),
+        h("button", {class: "btn small danger", onclick: async () => {
+          if (!await confirmDanger("Remove this passkey?", `"${p.name}" won't sign in to Texts any more. Also delete it from Passwords on your devices so it isn't offered.`, "Remove")) return;
+          try { await api("DELETE", "api/passkeys/" + encodeURIComponent(p.id)); toast("Passkey removed"); this.loadPasskeys(); } catch (e) { toast(e.message); }
+        }}, "Remove")))) : null;
+    box.replaceChildren(...[
+      h("p", {}, "Sign in with Face ID or Touch ID instead of the password. A passkey saved to iCloud Keychain works on all your Apple devices. The password keeps working too."),
+      list,
+      supported ? h("button", {class: "btn primary", onclick: () => this.addPasskey()}, r.passkeys.length ? "Create another passkey" : "Create a passkey")
+                : h("p", {class: "group-note", style: "margin:0"}, "Open Texts at its https:// address to create a passkey.")].filter(Boolean));
+  },
+  async addPasskey() {
+    const d = s => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
+    const e = b => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+    const ua = navigator.userAgent;
+    const device = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? "iPad"
+      : /Macintosh/.test(ua) ? "Mac" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : "this device";
+    try {
+      const o = await api("POST", "api/passkeys/options");
+      const cred = await navigator.credentials.create({publicKey: {...o, challenge: d(o.challenge),
+        user: {...o.user, id: d(o.user.id)}, excludeCredentials: o.excludeCredentials.map(c => ({...c, id: d(c.id)}))}});
+      await api("POST", "api/passkeys", {name: `Created on ${device}`,
+        clientDataJSON: e(cred.response.clientDataJSON), attestationObject: e(cred.response.attestationObject)});
+      toast("Passkey saved");
+      this.loadPasskeys();
+    } catch (err) {
+      if (err.name === "InvalidStateError") toast("This device already has a passkey for Texts");
+      else if (err.name !== "NotAllowedError" && err.name !== "AbortError") toast(err.message);
+    }
   },
   passwordForm() {
     const cur = h("input", {class: "field", type: "password", autocomplete: "current-password", placeholder: "Current password", "aria-label": "Current password"});

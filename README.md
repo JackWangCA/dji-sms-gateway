@@ -60,6 +60,9 @@ Open the address from setup in Safari on your iPhone, sign in, then
   dongle's state is unknown, and sending is disabled until it reconnects.
 - **Staying signed in:** each use renews your sign-in, so you're only asked for
   the password again after 90 days without opening the app.
+- **Passkeys:** in Settings, create a passkey to sign in with Face ID or Touch ID.
+  Saved to iCloud Keychain, it works on all your Apple devices; the password
+  keeps working too. Passkeys need the app's `https://` address (Tailscale).
 - **Security:** you can change the password, sign out everywhere, and you're
   locked out after 5 failed logins. With the private `tailscale serve` option,
   only your own Tailscale devices can reach the app at all, so the phone needs

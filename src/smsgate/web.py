@@ -10,6 +10,7 @@ import urllib.parse
 from importlib import resources
 
 from . import __version__, config as C, icons, modem as M
+from .passkeys import PasskeyError
 from .store import reply_address
 
 log = logging.getLogger("smsgate.web")
@@ -47,14 +48,49 @@ button{margin-top:16px;width:100%;font:inherit;font-weight:600;padding:13px;bord
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .err{color:var(--bad);font-size:15px;margin:12px 0 0}
 .foot{font-size:14px;color:var(--muted);margin-top:40px}
+button.quiet{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.or{text-align:center;color:var(--muted);font-size:14px;margin:22px 0 4px}
 </style></head><body><main>
 <img src="icon-180.png?v=__VERSION__" alt="">
 <h1>Texts</h1><p class="sub">Sign in to read the texts arriving at your DJI dongle.</p>
+<div id="pk" hidden><button type="button" id="pkbtn">Sign in with a passkey</button>
+<p class="or">or use your password</p></div>
 <form method="post" action="login">
 <label for="pw">Password</label>
 <input id="pw" name="password" type="password" autocomplete="current-password" autofocus required>
-{error}<button type="submit">Sign in</button></form>
-<p class="foot">smsgate __VERSION__</p></main></body></html>"""
+{error}<button type="submit" id="pwbtn">Sign in</button></form>
+<p class="foot">smsgate __VERSION__</p></main>
+<script>
+(() => {
+  if (!window.PublicKeyCredential || !isSecureContext) return;
+  const d = s => Uint8Array.from(atob(s.replaceAll("-", "+").replaceAll("_", "/")), c => c.charCodeAt(0));
+  const e = b => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  const box = document.getElementById("pk"), btn = document.getElementById("pkbtn");
+  box.hidden = false;
+  document.getElementById("pwbtn").classList.add("quiet");
+  document.getElementById("pw").removeAttribute("autofocus");
+  const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Couldn't sign in"); return j; });
+  function show(msg) {
+    let p = document.querySelector(".err");
+    if (!p) { p = document.createElement("p"); p.className = "err"; p.setAttribute("role", "alert"); box.after(p); }
+    p.textContent = msg;
+  }
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const o = await post("login/passkey/options", {});
+      const cred = await navigator.credentials.get({publicKey: {...o, challenge: d(o.challenge)}});
+      const r = cred.response;
+      await post("login/passkey", {id: cred.id, clientDataJSON: e(r.clientDataJSON),
+        authenticatorData: e(r.authenticatorData), signature: e(r.signature)});
+      location.replace("./");
+    } catch (err) {
+      if (err.name !== "NotAllowedError" && err.name !== "AbortError") show(err.message);
+    } finally { btn.disabled = false; }
+  };
+})();
+</script></body></html>"""
 
 COMPRESSIBLE = {"text/html", "text/javascript", "application/json", "application/manifest+json", "text/plain"}
 
@@ -222,6 +258,14 @@ def make_handler(gw):
             host = (self.headers.get("Host") or "").split(":")[0]
             return self.headers.get("X-Forwarded-Proto", "") == "https" or host.endswith(".ts.net")
 
+        def rp_id(self):
+            host = (self.headers.get("Host") or "").split(":")[0].lower()
+            if host == "localhost" and self.peer_is_local():
+                return host
+            if not self.https() or not host or not re.fullmatch(r"[a-z0-9.-]+", host):
+                raise ApiError(400, "Passkeys only work at the app's https:// address")
+            return host
+
         def token(self):
             for part in self.headers.get("Cookie", "").split(";"):
                 k, _, v = part.strip().partition("=")
@@ -318,6 +362,8 @@ def make_handler(gw):
                     return self.json(out)
                 if rel == "login":
                     return self.login(method)
+                if rel in ("login/passkey/options", "login/passkey") and method == "POST":
+                    return self.passkey_login(rel.endswith("options"))
                 if rel == "logout" and method == "POST":
                     gw.store.end_session(self.token())
                     return self.redirect("login", {"Set-Cookie": self.cookie("", 0)})
@@ -368,6 +414,25 @@ def make_handler(gw):
                     self.json({"error": f"server error: {e}"}, 500)
                 except Exception:
                     pass
+
+        def passkey_login(self, options):
+            ip = self.client_ip()
+            count, until = gw.fails.get(ip, (0, 0))
+            if until > time.time():
+                raise ApiError(429, f"Too many attempts. Try again in {int(until - time.time()) + 1} seconds.")
+            if options:
+                return self.json(gw.passkeys.request_options(self.rp_id()))
+            try:
+                cred = gw.passkeys.authenticate(self.body_json())
+            except (PasskeyError, ValueError, KeyError, TypeError) as e:
+                count += 1
+                gw.fails[ip] = (count, time.time() + min(2 ** count, 900) if count >= 5 else 0)
+                log.warning("failed passkey login from %s: %s", ip, e)
+                raise ApiError(401, f"Couldn't sign in with that passkey: {e}")
+            gw.fails.pop(ip, None)
+            log.info("passkey login (%s) from %s", cred["name"], ip)
+            return self.send(200, json.dumps({"ok": True}),
+                             headers={"Set-Cookie": self.cookie(gw.store.new_session(), SESSION_SECONDS)})
 
         def login(self, method):
             def form(msg="", code=200):
@@ -576,6 +641,35 @@ def api_light(h, gw):
     gw.store.set_setting("light", "on" if on else "off")
     gw.wake.set()                              # the modem loop applies it right away
     return {"ok": True, "on": on}
+
+
+@route("GET", r"api/passkeys")
+def api_passkeys(h, gw):
+    return {"passkeys": [{k: p[k] for k in ("id", "name", "created", "last_used")} for p in gw.store.passkeys()],
+            "here": h.https() or (h.headers.get("Host", "").split(":")[0] == "localhost" and h.peer_is_local())}
+
+
+@route("POST", r"api/passkeys/options")
+def api_passkey_options(h, gw):
+    return gw.passkeys.creation_options(h.rp_id())
+
+
+@route("POST", r"api/passkeys")
+def api_passkey_add(h, gw):
+    body = h.body_json()
+    try:
+        cid = gw.passkeys.register(body, str(body.get("name") or "Passkey"))
+    except (PasskeyError, ValueError, KeyError, TypeError) as e:
+        raise ApiError(400, f"Couldn't save the passkey: {e}")
+    log.info("passkey added: %s", body.get("name"))
+    return {"ok": True, "id": cid}
+
+
+@route("DELETE", r"api/passkeys/([A-Za-z0-9_-]+)")
+def api_passkey_delete(h, gw, cid):
+    if not gw.store.delete_passkey(cid):
+        raise ApiError(404, "No such passkey")
+    return {"ok": True}
 
 
 @route("POST", r"api/logout-all")

@@ -8,6 +8,7 @@ import urllib.parse
 import urllib.request
 
 from . import __version__, modem as M, push as P
+from .passkeys import Passkeys
 from .store import Store, brand, now_utc
 from .web import make_handler
 
@@ -20,6 +21,7 @@ class Gateway:
     def __init__(self, cfg):
         self.cfg = cfg
         self.store = Store(cfg["storage"]["db"])
+        self.passkeys = Passkeys(self.store)
         self.started = time.time()
         self.status = {}
         self.lock = threading.Lock()

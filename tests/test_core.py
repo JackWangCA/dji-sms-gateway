@@ -241,5 +241,140 @@ class LightTest(unittest.TestCase):
         self.assertEqual(len(sent), 3)
         self.assertTrue(gw.full_status()["dongle"]["light"])
 
+
+def _cbor(v):
+    """Tiny CBOR encoder for the fake authenticator."""
+    def head(major, n):
+        if n < 24: return bytes([major << 5 | n])
+        for info, size in ((24, 1), (25, 2), (26, 4), (27, 8)):
+            if n < 1 << (8 * size): return bytes([major << 5 | info]) + n.to_bytes(size, "big")
+    if isinstance(v, bool): return bytes([0xF5 if v else 0xF4])
+    if isinstance(v, int): return head(0, v) if v >= 0 else head(1, -1 - v)
+    if isinstance(v, bytes): return head(2, len(v)) + v
+    if isinstance(v, str): return head(3, len(v.encode())) + v.encode()
+    if isinstance(v, dict): return head(5, len(v)) + b"".join(_cbor(k) + _cbor(x) for k, x in v.items())
+    raise TypeError(v)
+
+
+class FakeAuthenticator:
+    """Creates and signs like a platform authenticator (ES256, UP+UV, sign count 0)."""
+    def __init__(self, rp_id, origin=None):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        self.rp_id, self.origin = rp_id, origin or "https://" + rp_id
+        self.key = ec.generate_private_key(ec.SECP256R1())
+        self.cred_id = os.urandom(16)
+
+    def _cd(self, kind, challenge):
+        return json.dumps({"type": kind, "challenge": challenge, "origin": self.origin}).encode()
+
+    def create(self, options):
+        import hashlib
+        from smsgate.passkeys import b64e
+        n = self.key.public_key().public_numbers()
+        cose = {1: 2, 3: -7, -1: 1, -2: n.x.to_bytes(32, "big"), -3: n.y.to_bytes(32, "big")}
+        ad = (hashlib.sha256(self.rp_id.encode()).digest() + bytes([0x45]) + (0).to_bytes(4, "big")
+              + bytes(16) + len(self.cred_id).to_bytes(2, "big") + self.cred_id + _cbor(cose))
+        return {"clientDataJSON": b64e(self._cd("webauthn.create", options["challenge"])),
+                "attestationObject": b64e(_cbor({"fmt": "none", "attStmt": {}, "authData": ad}))}
+
+    def get(self, options, count=0):
+        import hashlib
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from smsgate.passkeys import b64e
+        cd = self._cd("webauthn.get", options["challenge"])
+        ad = hashlib.sha256(self.rp_id.encode()).digest() + bytes([0x05]) + count.to_bytes(4, "big")
+        sig = self.key.sign(ad + hashlib.sha256(cd).digest(), ec.ECDSA(hashes.SHA256()))
+        return {"id": b64e(self.cred_id), "clientDataJSON": b64e(cd),
+                "authenticatorData": b64e(ad), "signature": b64e(sig)}
+
+
+class PasskeyTest(unittest.TestCase):
+    HOST = "pi.example.ts.net"
+
+    def setUp(self):
+        import http.server, threading
+        from smsgate import config as C, server as SV, web as W
+        d = tempfile.mkdtemp()
+        cfg = C.load(os.path.join(d, "none.toml"))
+        cfg["storage"]["db"] = os.path.join(d, "sms.db")
+        self.gw = SV.Gateway(cfg)
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), W.make_handler(self.gw))
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.session = self.gw.store.new_session()
+
+    def tearDown(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+    def call(self, method, path, body=None, authed=True, host=None):
+        import http.client
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_address[1], timeout=10)
+        h = {"Host": host or self.HOST, "Content-Type": "application/json", "X-Requested-With": "smsgate"}
+        if authed:
+            h["Cookie"] = "smsgate_session=" + self.session
+        c.request(method, "/" + path, json.dumps(body or {}) if method != "GET" else None, h)
+        r = c.getresponse()
+        data = r.read()
+        c.close()
+        return r.status, (json.loads(data) if data else {}), r.getheader("Set-Cookie") or ""
+
+    def register(self, auth):
+        st, opts, _ = self.call("POST", "api/passkeys/options")
+        self.assertEqual(st, 200)
+        self.assertEqual(opts["rp"]["id"], self.HOST)
+        return self.call("POST", "api/passkeys", {"name": "Created on iPhone", **auth.create(opts)})
+
+    def login(self, auth, **kw):
+        st, opts, _ = self.call("POST", "login/passkey/options", authed=False)
+        self.assertEqual(st, 200)
+        return self.call("POST", "login/passkey", auth.get(opts, **kw), authed=False)
+
+    def test_register_and_sign_in(self):
+        auth = FakeAuthenticator(self.HOST)
+        st, out, _ = self.register(auth)
+        self.assertEqual((st, out.get("ok")), (200, True))
+        st, out, cookie = self.login(auth)
+        self.assertEqual(st, 200)
+        self.assertIn("smsgate_session=", cookie)
+        token = cookie.split("smsgate_session=")[1].split(";")[0]
+        self.assertIsNotNone(self.gw.store.check_session(token))
+        st, out, _ = self.call("GET", "api/passkeys")
+        self.assertEqual(len(out["passkeys"]), 1)
+        self.assertIsNotNone(out["passkeys"][0]["last_used"])
+
+    def test_rejections(self):
+        auth = FakeAuthenticator(self.HOST)
+        self.register(auth)
+        # another key claiming the same credential id
+        impostor = FakeAuthenticator(self.HOST); impostor.cred_id = auth.cred_id
+        self.assertEqual(self.login(impostor)[0], 401)
+        # right key, wrong site
+        phish = FakeAuthenticator(self.HOST, origin="https://evil.example"); phish.key, phish.cred_id = auth.key, auth.cred_id
+        self.assertEqual(self.login(phish)[0], 401)
+        # replayed challenge
+        st, opts, _ = self.call("POST", "login/passkey/options", authed=False)
+        a = auth.get(opts)
+        self.assertEqual(self.call("POST", "login/passkey", a, authed=False)[0], 200)
+        self.assertEqual(self.call("POST", "login/passkey", a, authed=False)[0], 401)
+        # creating needs a session and https
+        self.assertEqual(self.call("POST", "api/passkeys/options", authed=False)[0], 401)
+        self.assertEqual(self.call("POST", "api/passkeys/options", host="192.168.1.5:8080")[0], 400)
+        # removed passkeys stop working
+        cid = self.call("GET", "api/passkeys")[1]["passkeys"][0]["id"]
+        self.assertEqual(self.call("DELETE", "api/passkeys/" + cid)[0], 200)
+        self.assertEqual(self.login(auth)[0], 401)
+
+    def test_password_still_works(self):
+        import http.client, urllib.parse
+        from smsgate import config as C
+        self.gw.store.set_setting("password_hash", C.hash_password("correct horse"))
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_address[1], timeout=10)
+        c.request("POST", "/login", urllib.parse.urlencode({"password": "correct horse"}),
+                  {"Host": self.HOST, "Content-Type": "application/x-www-form-urlencoded"})
+        r = c.getresponse(); r.read()
+        self.assertEqual(r.status, 303)
+        self.assertIn("smsgate_session=", r.getheader("Set-Cookie"))
+
 if __name__ == "__main__":
     unittest.main()

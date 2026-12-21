@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SMS">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<title>SMS inbox</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --text: #1b1b1b; --muted: #6b6b6b; --line: #e3e3df;
+    --accent: #1f6feb; --ok: #1a7f37; --warn: #b35900; --code-bg: #eef3fd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161616; --card: #202020; --text: #ececec; --muted: #9a9a9a; --line: #333;
+            --accent: #6aa5ff; --ok: #4cc26a; --warn: #f0a24a; --code-bg: #1d2a40; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+         padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { position: sticky; top: 0; background: var(--bg); padding: 14px 16px 10px;
+           border-bottom: 1px solid var(--line); z-index: 1; }
+  h1 { font-size: 20px; margin: 0; }
+  #status { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  #status .ok { color: var(--ok); } #status .warn { color: var(--warn); }
+  main { max-width: 680px; margin: 0 auto; padding: 12px; }
+  .msg { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+         padding: 12px 14px; margin-bottom: 10px; }
+  .msg.new { border-color: var(--accent); }
+  .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+  .from { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+  .text { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .codes { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+  button.code { font: 600 20px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 2px;
+                background: var(--code-bg); color: var(--accent); border: 0; border-radius: 10px;
+                padding: 10px 14px; cursor: pointer; min-height: 44px; }
+  button.code.copied { color: var(--ok); }
+  .partial { font-size: 12px; color: var(--warn); margin-top: 4px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SMS inbox</h1>
+  <div id="status">Connecting…</div>
+</header>
+<main id="list"><div class="empty">Loading…</div></main>
+<script>
+const list = document.getElementById("list");
+const statusEl = document.getElementById("status");
+let messages = [], lastId = 0, firstLoad = true;
+
+const fmt = iso => {
+  const d = new Date(iso), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay ? d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})
+                 : d.toLocaleString([], {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"});
+};
+
+// Verification codes: 4-8 digit runs (or 6-char alphanumerics) near a code keyword.
+function findCodes(text) {
+  const keyword = /(验证码|校验码|动态码|确认码|code|otp|passcode|pin)/i;
+  if (!keyword.test(text)) return [];
+  const found = new Set();
+  for (const m of text.matchAll(/(?<![\d+])(\d{4,8})(?!\d)/g)) {
+    if (!/^(95|10|400|800)\d+$/.test(m[1]) || m[1].length === 6) found.add(m[1]);
+  }
+  return [...found].slice(0, 3);
+}
+
+function render() {
+  if (!messages.length) { list.innerHTML = '<div class="empty">No texts yet.</div>'; return; }
+  list.replaceChildren(...messages.map(m => {
+    const el = document.createElement("article");
+    el.className = "msg" + (m._new ? " new" : "");
+    const meta = document.createElement("div"); meta.className = "meta";
+    const from = document.createElement("span"); from.className = "from"; from.textContent = m.sender;
+    const when = document.createElement("time"); when.textContent = fmt(m.sent_utc); when.title = m.sent_utc;
+    meta.append(from, when);
+    const text = document.createElement("div"); text.className = "text"; text.textContent = m.text;
+    el.append(meta, text);
+    if (!m.complete) { const p = document.createElement("div"); p.className = "partial";
+                       p.textContent = "Some parts of this text never arrived."; el.append(p); }
+    const codes = findCodes(m.text);
+    if (codes.length) {
+      const row = document.createElement("div"); row.className = "codes";
+      for (const c of codes) {
+        const b = document.createElement("button"); b.className = "code"; b.textContent = c;
+        b.setAttribute("aria-label", "Copy code " + c);
+        b.onclick = async () => {
+          try { await navigator.clipboard.writeText(c); b.classList.add("copied"); b.textContent = "Copied";
+                setTimeout(() => { b.classList.remove("copied"); b.textContent = c; }, 1500); }
+          catch { prompt("Copy the code:", c); }
+        };
+        row.append(b);
+      }
+      el.append(row);
+    }
+    return el;
+  }));
+}
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/messages?after=" + lastId, {cache: "no-store"});
+    if (r.ok) {
+      const fresh = await r.json();
+      if (fresh.length) {
+        fresh.forEach(m => m._new = !firstLoad);
+        messages = fresh.concat(messages);
+        lastId = Math.max(lastId, ...fresh.map(m => m.id));
+        render();
+      } else if (firstLoad) render();
+      firstLoad = false;
+    }
+    const s = await (await fetch("/api/status", {cache: "no-store"})).json();
+    const parts = [];
+    if (s.error || !s.modem) parts.push('<span class="warn">Dongle not connected</span>');
+    else {
+      parts.push(s.registered ? `<span class="ok">${s.registration}</span>` : `<span class="warn">${s.registration || "…"}</span>`);
+      parts.push(s.volte ? '<span class="ok">VoLTE on</span>' : '<span class="warn">VoLTE off — texts won’t arrive</span>');
+      if (s.csq) parts.push("signal " + s.csq.split(",")[0] + "/31");
+    }
+    statusEl.innerHTML = parts.join(" · ");
+  } catch (e) {
+    statusEl.innerHTML = '<span class="warn">Can’t reach the gateway</span>';
+  }
+}
+refresh();
+setInterval(refresh, 10000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

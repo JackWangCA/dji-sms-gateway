@@ -214,5 +214,32 @@ class TestLiveUpdates(unittest.TestCase):
         t = time.time(); self.assertEqual(g.wait_change(1, 0.3), 1); self.assertGreaterEqual(time.time() - t, 0.25)
 
 
+
+class LightTest(unittest.TestCase):
+    def test_light_commands(self):
+        from smsgate import config as C, server as SV
+        d = tempfile.mkdtemp()
+        cfg = C.load(os.path.join(d, "none.toml"))
+        cfg["storage"]["db"] = os.path.join(d, "sms.db")
+        gw = SV.Gateway(cfg)
+        sent = []
+
+        class FakeModem:
+            def cmd(self, c, **kw):
+                sent.append(c)
+        m = FakeModem()
+        gw.apply_light(m)                       # default on: nothing to undo
+        self.assertEqual(sent, [])
+        gw.store.set_setting("light", "off")
+        gw.apply_light(m); gw.apply_light(m)    # sent once...
+        self.assertEqual(sent, ['AT+QLEDTEST="mode","start"'])
+        gw.apply_light(m, periodic=True)        # ...and again on each health check
+        self.assertEqual(len(sent), 2)
+        gw.store.set_setting("light", "on")
+        gw.apply_light(m); gw.apply_light(m)
+        self.assertEqual(sent[-1], 'AT+QLEDTEST="mode","stop"')
+        self.assertEqual(len(sent), 3)
+        self.assertTrue(gw.full_status()["dongle"]["light"])
+
 if __name__ == "__main__":
     unittest.main()

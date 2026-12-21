@@ -568,6 +568,16 @@ def api_sending(h, gw):
     return {"ok": True, "per_hour": limit}
 
 
+@route("POST", r"api/light")
+def api_light(h, gw):
+    on = h.body_json().get("on")
+    if not isinstance(on, bool):
+        raise ApiError(400, "Say on: true or false")
+    gw.store.set_setting("light", "on" if on else "off")
+    gw.wake.set()                              # the modem loop applies it right away
+    return {"ok": True, "on": on}
+
+
 @route("POST", r"api/logout-all")
 def api_logout_all(h, gw):
     gw.store.end_all_sessions()

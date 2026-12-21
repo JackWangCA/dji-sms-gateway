@@ -870,6 +870,7 @@ const Settings = {
     view.replaceChildren(h("header", {class: "page-head"}, h("h1", {}, "Settings")),
       h("h2", {class: "group-title"}, "Notifications"), this.push,
       h("h2", {class: "group-title"}, "Sending"), this.sending,
+      h("h2", {class: "group-title"}, "Dongle"), this.dongle = h("div", {class: "setting"}),
       h("h2", {class: "group-title"}, "Messages"),
       h("div", {class: "setting"}, h("p", {}, "Clear every unread badge at once."),
         h("button", {class: "btn", onclick: async () => { try { await api("POST", "api/read-all"); await refresh(); toast("Marked all as read"); } catch (e) { toast(e.message); } }}, "Mark all as read")),
@@ -884,9 +885,22 @@ const Settings = {
       h("h2", {class: "group-title"}, "About"),
       h("div", {class: "rows"}, kv("Version", "smsgate __VERSION__"), kv("Opened from", standalone() ? "Home Screen" : "Browser tab"),
         kv("Source code", h("a", {href: "https://github.com/JackWangCA/dji-sms-gateway", target: "_blank", rel: "noopener", style: "color:var(--accent);font-weight:600"}, "GitHub"))));
-    this.paintSending();
-    if (S.online) api("GET", "api/status").then(s => { S.status = s; this.paintSending(); }).catch(() => {});
+    this.paintSending(); this.paintDongle();
+    if (S.online) api("GET", "api/status").then(s => { S.status = s; this.paintSending(); this.paintDongle(); }).catch(() => {});
     this.update();
+  },
+  paintDongle() {
+    const box = this.dongle, st = S.status;
+    if (!box || !box.isConnected) return;
+    if (!st) { box.replaceChildren(h("p", {}, S.online ? "Loading…" : "Available when your Pi is reachable.")); return; }
+    const sw = h("input", {type: "checkbox", checked: st.dongle.light !== false, disabled: !S.online});
+    sw.onchange = async () => {
+      const on = sw.checked;
+      try { await api("POST", "api/light", {on}); st.dongle.light = on; toast(on ? "Light on" : "Light off"); }
+      catch (e) { toast(e.message); sw.checked = !on; }
+    };
+    box.replaceChildren(h("label", {class: "toggle-row"}, h("span", {}, "Status light"), h("span", {class: "switch"}, sw, h("span"))),
+      h("p", {class: "group-note", style: "margin:0 0 12px"}, "The light on the dongle. Turning it off keeps it dark, even after the dongle restarts."));
   },
   paintSending() {
     const box = this.sending, st = S.status;

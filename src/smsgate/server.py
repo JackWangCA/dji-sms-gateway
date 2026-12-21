@@ -29,6 +29,7 @@ class Gateway:
         self.version = 0                       # bumped on any change the app should show
         self.changed = threading.Condition()
         self._last_brief = None
+        self._light_sent = None                # what we last told this modem session: "on"/"off"
         self.push = None
         if P.available():
             key = os.path.join(os.path.dirname(os.path.abspath(cfg["storage"]["db"])), "vapid_private.pem")
@@ -45,6 +46,10 @@ class Gateway:
 
     def can_send(self):
         return bool(self.cfg["modem"].get("allow_sending", True))
+
+    def light_on(self):
+        """The dongle's status light. Off is kept by the app's setting, default on."""
+        return self.store.get_setting("light") != "off"
 
     def send_limit(self):
         """Texts allowed per hour; 0 means no limit. Set in the app, else in the config."""
@@ -129,7 +134,7 @@ class Gateway:
                        "carrier": carrier, "volte": bool(s.get("volte")),
                        "signal": None if csq in (None, 99) else csq, "storage": storage,
                        "data_sent": sent, "data_received": recv, "checked": s.get("checked"),
-                       "apn_fixed_at": s.get("apn_fixed_at")},
+                       "apn_fixed_at": s.get("apn_fixed_at"), "light": self.light_on()},
             "counts": self.store.counts(),
             "push": {"available": bool(self.push), "devices": len(self.store.push_subs())},
             "sending": {"allowed": self.can_send(),
@@ -179,6 +184,17 @@ class Gateway:
             m.cmd(f'AT+QICSGP={cid},3,"{APN}","","",0')
         m.cmd("AT+CFUN=1", timeout=30)
         return True
+
+    def apply_light(self, m, periodic=False):
+        """DJI dongles have a factory light test: "start" pauses the light program and
+        turns the light off, "stop" gives it back. The modem forgets it when it
+        restarts, so "off" is re-sent with each health check."""
+        want = "on" if self.light_on() else "off"
+        if want == "off" and (periodic or self._light_sent != "off"):
+            m.cmd('AT+QLEDTEST="mode","start"', check=False)
+        elif want == "on" and self._light_sent == "off":
+            m.cmd('AT+QLEDTEST="mode","stop"', check=False)
+        self._light_sent = want
 
     def refresh_status(self, m):
         s = {}
@@ -270,12 +286,15 @@ class Gateway:
                         self.status["modem"] = m.port.name
                         self.status.pop("error", None)
                     last_health = 0
+                    self._light_sent = None
                 if time.time() - last_health > 60:
+                    self.apply_light(m, periodic=True)
                     if self.ensure_no_internet_apn(m):
                         with self.lock:
                             self.status["apn_fixed_at"] = now_utc()
                     self.refresh_status(m)
                     last_health = time.time()
+                self.apply_light(m)
                 self.send_queued(m)
                 self.poll_once(m)
                 with self.lock:

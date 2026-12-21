@@ -58,6 +58,8 @@ Open the address from setup in Safari on your iPhone, sign in, then
 - **Works offline:** the app opens without a connection and shows the texts
   saved on the phone. It says clearly that the Pi can't be reached, so the
   dongle's state is unknown, and sending is disabled until it reconnects.
+- **Staying signed in:** each use renews your sign-in, so you're only asked for
+  the password again after 90 days without opening the app.
 - **Security:** you can change the password, sign out everywhere, and you're
   locked out after 5 failed logins. With the private `tailscale serve` option,
   only your own Tailscale devices can reach the app at all, so the phone needs

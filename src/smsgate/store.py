@@ -298,11 +298,24 @@ class Store:
         return token
 
     def valid_session(self, token):
+        return self.check_session(token) is not None
+
+    def check_session(self, token):
+        """None if the session is invalid; otherwise True if it was just renewed, else False.
+
+        Sessions slide: any use extends them to SESSION_DAYS from now (at most one write a day),
+        so you're only asked to sign in again after SESSION_DAYS without opening the app."""
         if not token:
-            return False
+            return None
+        now, full = time.time(), SESSION_DAYS * 86400
         with self.db() as con:
             r = con.execute("SELECT expires FROM sessions WHERE token_hash=?", (self._h(token),)).fetchone()
-        return bool(r and r["expires"] > time.time())
+            if not r or r["expires"] <= now:
+                return None
+            if r["expires"] - now < full - 86400:
+                con.execute("UPDATE sessions SET expires=? WHERE token_hash=?", (now + full, self._h(token)))
+                return True
+        return False
 
     def end_session(self, token):
         if token:

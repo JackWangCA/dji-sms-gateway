@@ -240,6 +240,9 @@ def make_handler(gw):
             if gz:
                 data = gzip.compress(data, 6)
             self.send_response(code)
+            if getattr(self, "_renewed_cookie", None) and "Set-Cookie" not in (headers or {}):
+                self.send_header("Set-Cookie", self._renewed_cookie)    # sliding session: refresh the browser's copy
+            self._renewed_cookie = None
             self.send_header("Content-Type", ctype)
             if gz:
                 self.send_header("Content-Encoding", "gzip")
@@ -301,6 +304,7 @@ def make_handler(gw):
 
         def dispatch(self, method):
             self._body = b""
+            self._renewed_cookie = None
             rel = self.rel()
             try:
                 if method != "GET":
@@ -329,7 +333,10 @@ def make_handler(gw):
                     return self.send(200, SW_JS.replace("__VERSION__", __version__), "text/javascript; charset=utf-8",
                                      {"Cache-Control": "no-cache", "Service-Worker-Allowed": base})
 
-                authed = gw.store.valid_session(self.token())
+                renewed = gw.store.check_session(self.token())
+                authed = renewed is not None
+                if renewed:
+                    self._renewed_cookie = self.cookie(self.token(), SESSION_SECONDS)
                 if method == "GET" and rel in ("", "index.html"):
                     if not authed:
                         return self.redirect("login")

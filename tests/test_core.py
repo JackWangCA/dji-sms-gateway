@@ -166,6 +166,19 @@ class TestStore(unittest.TestCase):
             self.assertEqual((c["display"], c["pinned"], c["muted"]), ("China Telecom", True, True))
             self.assertTrue(s.is_muted("10001"))
             t = s.new_session(); self.assertTrue(s.valid_session(t)); s.end_all_sessions(); self.assertFalse(s.valid_session(t))
+            # sliding sessions: a session used after 30 days is renewed to a full 90 days again
+            import time as _t
+            t = s.new_session()
+            self.assertIs(s.check_session(t), False)                 # fresh: no renewal write
+            with s.db() as con:
+                con.execute("UPDATE sessions SET expires=?", (_t.time() + 60 * 86400,))
+            self.assertIs(s.check_session(t), True)
+            with s.db() as con:
+                left = con.execute("SELECT expires FROM sessions").fetchone()[0] - _t.time()
+            self.assertGreater(left, 89.9 * 86400)
+            with s.db() as con:
+                con.execute("UPDATE sessions SET expires=?", (_t.time() - 1,))
+            self.assertIsNone(s.check_session(t))                   # expired stays expired
             ST.Store(path)                                         # migrating twice is harmless
 
 

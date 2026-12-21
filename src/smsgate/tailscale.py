@@ -58,9 +58,16 @@ def configure(mode, port, base_path, interactive):
     if base_path != "/":
         cmd.append(f"--set-path={base_path.rstrip('/')}")
     cmd.append(target)
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    # Not captured: the first time, tailscale prints a link to approve Serve/Funnel
+    # for the tailnet and waits until it's approved in the browser.
+    print(f"     Running: {' '.join(cmd)}")
+    print("     If a login.tailscale.com link appears below, open it, approve, and setup will continue.")
+    try:
+        r = subprocess.run(cmd, timeout=600)
+    except subprocess.TimeoutExpired:
+        print("     Timed out waiting for approval. Run `sudo smsgate setup` again when ready.")
+        return None
     if r.returncode != 0:
-        print("     tailscale said:\n       " + (r.stdout + r.stderr).strip().replace("\n", "\n       "))
         print("     If it mentions HTTPS certificates: enable MagicDNS and HTTPS in the Tailscale admin")
         print("     console (DNS page), then run `sudo smsgate setup` again.")
         if mode == "funnel":

@@ -474,16 +474,18 @@ function navType(from, to) {
   const a = TAB_ORDER[from.name], b = TAB_ORDER[to.name];
   return a === b ? null : b > a ? "tab-fwd" : "tab-back";
 }
-// Edge-swipe bookkeeping: newer iOS has its own swipe-back in Home Screen apps. A navigation that
-// happens while a finger is on the edge (and isn't ours) is the system's: don't animate it again,
-// don't go back a second time, and turn our own swipe off from then on.
-const swipe = {active: false, endedAt: 0, ours: false, cancelled: false};
+// The iPhone's own swipe-back animates the page itself, so don't play our slide on top of it.
+// Safari says so with hasUAVisualTransition; as a fallback, a back right after a drag from the
+// left edge counts as the system's (a tap on the Back button doesn't drag, so it still animates).
+const edge = {x0: null, dragged: false, endedAt: 0};
+addEventListener("touchstart", e => { const t = e.touches[0]; edge.x0 = t && t.clientX <= 20 ? t.clientX : null; edge.dragged = false; }, {capture: true, passive: true});
+addEventListener("touchmove", e => { if (edge.x0 !== null && e.touches[0].clientX - edge.x0 > 30) edge.dragged = true; }, {capture: true, passive: true});
+const edgeEnd = () => { if (edge.dragged) edge.endedAt = Date.now(); edge.x0 = null; edge.dragged = false; };
+addEventListener("touchend", edgeEnd, {capture: true, passive: true});
+addEventListener("touchcancel", edgeEnd, {capture: true, passive: true});
+addEventListener("popstate", e => { if (e.hasUAVisualTransition) skipTransition = true; });
 function navigate() {
-  if (swipe.ours) swipe.ours = false;
-  else if (swipe.active || Date.now() - swipe.endedAt < 600) {
-    swipe.cancelled = true; skipTransition = true;
-    localStorage.setItem("nativeSwipeBack", "1");
-  }
+  if (edge.dragged || Date.now() - edge.endedAt < 800) skipTransition = true;
   const to = currentRoute(), nav = skipTransition ? null : navType(navFrom, to);
   skipTransition = false; navFrom = to;
   if (!nav || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return render();
@@ -680,7 +682,6 @@ const Thread = {
         h("button", {class: "icon-btn", "aria-label": "Conversation actions", onclick: () => this.menu()}, icon("more"))),
       this.box, this.composer.el);
     view.replaceChildren(pane);
-    swipeBack(pane);
     this.seen = null;
     S.thread = this.cache.get(peer) || null;      // show the last copy at once, then refresh
     if (S.thread) { this.update(); this.scrollEnd(true); }
@@ -968,48 +969,6 @@ function fitViewport() {              // keep the conversation pinned to the vis
   document.documentElement.style.setProperty("--vv-top", vv.offsetTop + "px");
 }
 if (window.visualViewport) { visualViewport.addEventListener("resize", fitViewport); visualViewport.addEventListener("scroll", fitViewport); fitViewport(); }
-function swipeBack(pane) {            // drag from the left edge to go back, like iOS (Home Screen app only)
-  if (!standalone() || localStorage.getItem("nativeSwipeBack") === "1") return;
-  let x0 = null, y0 = 0, t0 = 0, dx = 0, dragging = false, startHash = "";
-  const reset = () => { pane.style.transition = ease; pane.style.transform = ""; pane.style.boxShadow = ""; };
-  const ease = "transform .24s cubic-bezier(.2,.8,.2,1)";
-  pane.addEventListener("touchstart", e => {
-    const t = e.touches[0];
-    if (e.touches.length !== 1 || t.clientX > 24) return;
-    x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); dx = 0; dragging = false;
-    startHash = location.hash; swipe.active = true; swipe.cancelled = false;
-  }, {passive: true});
-  pane.addEventListener("touchmove", e => {
-    if (x0 === null) return;
-    const t = e.touches[0]; dx = t.clientX - x0;
-    if (!dragging) {
-      if (Math.abs(t.clientY - y0) > Math.abs(dx) + 4) { x0 = null; return; }
-      if (dx < 10) return;
-      dragging = true;
-    }
-    e.preventDefault();
-    pane.style.transition = "none";
-    pane.style.transform = `translateX(${Math.max(0, dx)}px)`;
-    pane.style.boxShadow = "-10px 0 28px rgba(20,20,19,.14)";
-  }, {passive: false});
-  const end = () => {
-    swipe.active = false; swipe.endedAt = Date.now();
-    if (x0 === null) return;
-    x0 = null;
-    if (!dragging) return;
-    if (swipe.cancelled || location.hash !== startHash) return reset();   // the system already went back
-    const speed = dx / Math.max(1, performance.now() - t0);
-    pane.style.transition = ease;
-    if (dx > innerWidth * 0.35 || speed > 0.6) {
-      pane.style.transform = "translateX(100%)";
-      setTimeout(() => {
-        if (swipe.cancelled || location.hash !== startHash) return;        // never go back twice
-        swipe.ours = true; skipTransition = true; goBack();
-      }, 220);
-    } else reset();
-  };
-  pane.addEventListener("touchend", end); pane.addEventListener("touchcancel", end);
-}
 
 /* ================= sync loop ================= */
 function badge() {
@@ -1040,6 +999,7 @@ if ("serviceWorker" in navigator) {
     if (e.data && e.data.type === "open" && e.data.url) { const u = new URL(e.data.url); location.hash = u.hash || "#/"; }
   });
 }
+localStorage.removeItem("nativeSwipeBack");   // from v0.4.1's custom swipe
 paintOffline();
 navFrom = currentRoute();
 render();

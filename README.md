@@ -43,8 +43,10 @@ Open the address from setup in Safari on your iPhone, sign in, then
   the top of the inbox with a Copy button. Each text has its own copy chip.
 - **Notifications:** turn them on in Settings, which needs iOS 16.4+ and the
   Home Screen app. They're sent straight from the Pi with Web Push, with no
-  third-party account. The notification title shows the code. You can hide the
-  text on the lock screen.
+  third-party account. The notification title shows the code. To keep text off
+  the lock screen, set iPhone Settings → Notifications → Texts → Show Previews
+  → When Unlocked. The app's own "hide" switch removes text from every
+  notification.
 - **Sending:** start a new message or reply in a thread. It shows a segment
   counter, and a failed text can be retried. By default there's no limit on how
   many texts you can send. You can set an hourly cap in the app's Settings.

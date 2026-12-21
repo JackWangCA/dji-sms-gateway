@@ -860,10 +860,13 @@ const Settings = {
     sw.checked = hide;
     sw.onchange = async () => {
       localStorage.setItem("hideContent", sw.checked ? "1" : "0");
-      try { await api("POST", "api/push/settings", {endpoint: p.sub.endpoint, hide_content: sw.checked}); toast(sw.checked ? "Text hidden on the lock screen" : "Text shown on the lock screen"); } catch (e) { toast(e.message); }
+      try { await api("POST", "api/push/settings", {endpoint: p.sub.endpoint, hide_content: sw.checked}); toast(sw.checked ? "Text hidden in notifications" : "Text shown in notifications"); } catch (e) { toast(e.message); }
     };
     box.replaceChildren(h("p", {}, h("span", {class: "on-label"}, "On"), " for this device."),
-      h("label", {class: "toggle-row"}, h("span", {}, "Hide text and codes on the lock screen"), h("span", {class: "switch"}, sw, h("span"))),
+      h("label", {class: "toggle-row"}, h("span", {}, "Hide text and codes in every notification"), h("span", {class: "switch"}, sw, h("span"))),
+      h("p", {class: "group-note", style: "margin:0 0 12px"}, isIOS
+        ? "To hide them only while your iPhone is locked, leave this off and set Settings, Notifications, Texts, Show Previews to When Unlocked."
+        : "Your phone's own notification settings can hide previews on the lock screen only."),
       h("div", {class: "btn-row", style: "margin-top:6px"},
         h("button", {class: "btn", onclick: async () => { try { await api("POST", "api/push/test", {endpoint: p.sub.endpoint}); toast("Test notification sent"); } catch (e) { toast(e.message); } }}, "Send a test"),
         h("button", {class: "btn danger", onclick: async () => { try { await api("POST", "api/push/unsubscribe", {endpoint: p.sub.endpoint}); } catch {} await p.sub.unsubscribe(); toast("Notifications turned off"); this.lastPush = null; this.update(); }}, "Turn off")));

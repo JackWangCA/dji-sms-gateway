@@ -14,9 +14,10 @@ if [ "$(id -u)" != 0 ]; then
   exit 1
 fi
 
-echo "== Installing system packages"
-apt-get update -qq
-apt-get install -y -qq python3 python3-venv python3-pip python3-usb python3-cryptography sqlite3 curl >/dev/null
+echo "== Installing system packages (can take 5-10 minutes on a Pi Zero; waits if the Pi is busy with its own updates)"
+apt-get -o DPkg::Lock::Timeout=900 update
+apt-get -o DPkg::Lock::Timeout=900 install -y --no-install-recommends \
+  python3 python3-venv python3-pip python3-usb python3-cryptography sqlite3 curl
 
 if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
   echo "smsgate needs Python 3.11 or newer (Raspberry Pi OS Bookworm or later)."

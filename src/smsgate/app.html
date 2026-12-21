@@ -39,6 +39,9 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; }
+html { overscroll-behavior-y: none; }
+/* While a conversation is open the page itself must not scroll or rubber-band; only the message list does. */
+html.locked, html.locked body { overflow: hidden; overscroll-behavior: none; }
 body { background: var(--bg); color: var(--body); font: 17px/1.45 var(--sans); -webkit-font-smoothing: antialiased;
        font-feature-settings: "kern"; overscroll-behavior-y: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
@@ -134,7 +137,7 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 36px;
 .thread-head .avatar { width: 36px; height: 36px; font-size: 16px; }
 .thread-head .t { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thread-head .s { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.msgs { flex: 1; overflow-y: auto; padding: 8px 16px 18px; -webkit-overflow-scrolling: touch; }
+.msgs { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 8px 16px 18px; -webkit-overflow-scrolling: touch; }
 .day { text-align: center; font-size: 13px; font-weight: 600; color: var(--muted); margin: 18px 0 8px; }
 .msg { display: flex; flex-direction: column; align-items: flex-start; margin: 4px 0; }
 .msg.out { align-items: flex-end; }
@@ -504,6 +507,8 @@ function render(soft) {
   const view = document.getElementById("view");
   const fullscreen = r.name === "thread" || r.name === "new";
   document.getElementById("tabs").hidden = fullscreen;
+  document.documentElement.classList.toggle("locked", fullscreen);
+  if (fullscreen) window.scrollTo(0, 0);
   view.classList.toggle("full", fullscreen);
   paintTabs(r);
   if (r.name === "inbox") return fresh || !view.dataset.view || view.dataset.view !== "inbox" ? Inbox.mount(view) : Inbox.update();
@@ -963,6 +968,12 @@ function flash(el, text) {            // brief "Copied" on the button that was t
   const old = el.textContent; el.textContent = text;
   setTimeout(() => { if (el.isConnected) el.textContent = old; }, 1500);
 }
+// Drags on the conversation header or composer (which can't scroll) shouldn't move anything.
+document.addEventListener("touchmove", e => {
+  if (!document.documentElement.classList.contains("locked")) return;
+  const t = e.target;
+  if (t.closest && t.closest(".thread") && !t.closest(".msgs") && !t.closest("textarea")) e.preventDefault();
+}, {passive: false});
 function fitViewport() {              // keep the conversation pinned to the visible area, above the keyboard
   const vv = window.visualViewport; if (!vv) return;
   document.documentElement.style.setProperty("--vv-height", vv.height + "px");

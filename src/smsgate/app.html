@@ -124,10 +124,12 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 36px;
 .empty h3 { font: 500 22px var(--serif); margin-bottom: 6px; }
 
 /* ---------- thread ---------- */
-.thread { display: flex; flex-direction: column; height: 100dvh; }
-.thread-head { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top) + 6px) 6px 8px;
-               background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-               border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
+/* Pinned to the visible area (follows the keyboard via visualViewport) so iOS never scrolls the
+   header up under the status bar. */
+.thread { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-height, 100dvh); max-width: 760px; margin: 0 auto;
+          display: flex; flex-direction: column; background: var(--bg); will-change: transform; }
+.thread-head { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top) + 12px) 6px 10px;
+               background: var(--bg); border-bottom: 1px solid var(--line); position: relative; z-index: 5; }
 .thread-head .who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
 .thread-head .avatar { width: 36px; height: 36px; font-size: 16px; }
 .thread-head .t { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -207,6 +209,31 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 36px;
          opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100vw - 32px); }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 @keyframes fade { from { opacity: 0; } } @keyframes up { from { transform: translateY(24px); opacity: 0; } }
+/* a text that just arrived (or was just sent) settles into place */
+.msg.arrive { animation: arrive .32s cubic-bezier(.2,.8,.2,1); transform-origin: left bottom; }
+.msg.out.arrive { transform-origin: right bottom; }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+/* page transitions (View Transitions API): conversations push in from the right, tabs slide a little */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .36s; animation-timing-function: cubic-bezier(.22,.8,.24,1); mix-blend-mode: normal; }
+html[data-nav="push"]::view-transition-old(root) { animation-name: vt-recede; }
+html[data-nav="push"]::view-transition-new(root) { animation-name: vt-from-right; box-shadow: -10px 0 28px rgba(20,20,19,.14); }
+html[data-nav="pop"]::view-transition-old(root) { animation-name: vt-to-right; z-index: 2; box-shadow: -10px 0 28px rgba(20,20,19,.14); }
+html[data-nav="pop"]::view-transition-new(root) { animation-name: vt-return; }
+html[data-nav^="tab"]::view-transition-old(root), html[data-nav^="tab"]::view-transition-new(root) { animation-duration: .22s; animation-timing-function: ease-out; }
+html[data-nav="tab-fwd"]::view-transition-old(root) { animation-name: vt-out-left; }
+html[data-nav="tab-fwd"]::view-transition-new(root) { animation-name: vt-in-right; }
+html[data-nav="tab-back"]::view-transition-old(root) { animation-name: vt-out-right; }
+html[data-nav="tab-back"]::view-transition-new(root) { animation-name: vt-in-left; }
+::view-transition-group(tabs), ::view-transition-new(tabs) { animation: none; }
+::view-transition-old(tabs) { display: none; }
+@keyframes vt-from-right { from { transform: translateX(100%); } }
+@keyframes vt-to-right { to { transform: translateX(100%); } }
+@keyframes vt-recede { to { transform: translateX(-25%); filter: brightness(.95); } }
+@keyframes vt-return { from { transform: translateX(-25%); filter: brightness(.95); } }
+@keyframes vt-out-left { to { opacity: 0; transform: translateX(-18px); } }
+@keyframes vt-in-right { from { opacity: 0; transform: translateX(18px); } }
+@keyframes vt-out-right { to { opacity: 0; transform: translateX(18px); } }
+@keyframes vt-in-left { from { opacity: 0; transform: translateX(-18px); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -435,7 +462,30 @@ function currentRoute() {
   return {name: "inbox"};
 }
 function go(path) { location.hash = "#" + path; }
-window.addEventListener("hashchange", () => render());
+function goBack() { if (history.length > 1) history.back(); else go("/"); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TAB_ORDER = {inbox: 0, status: 1, settings: 2};
+let navFrom = null, skipTransition = false;
+function navType(from, to) {
+  if (!from) return null;
+  const full = r => r.name === "thread" || r.name === "new";
+  if (full(to)) return from.name === to.name && from.peer === to.peer ? null : "push";
+  if (full(from)) return "pop";
+  const a = TAB_ORDER[from.name], b = TAB_ORDER[to.name];
+  return a === b ? null : b > a ? "tab-fwd" : "tab-back";
+}
+function navigate() {
+  const to = currentRoute(), nav = skipTransition ? null : navType(navFrom, to);
+  skipTransition = false; navFrom = to;
+  if (!nav || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return render();
+  const root = document.documentElement;
+  root.dataset.nav = nav;
+  document.getElementById("tabs").style.viewTransitionName = nav.startsWith("tab") ? "tabs" : "none";
+  // wait briefly for a conversation's texts so it slides in filled, not empty
+  const t = document.startViewTransition(() => Promise.race([Promise.resolve(render()), sleep(350)]));
+  t.finished.finally(() => { delete root.dataset.nav; });
+}
+window.addEventListener("hashchange", navigate);
 let lastRouteKey = "";
 function render(soft) {
   const r = currentRoute(), key = JSON.stringify(r);
@@ -505,7 +555,7 @@ const Inbox = {
           h("span", {}, `Code from ${c.from}`), h("span", {}, ago(c.at))),
         h("div", {class: "row"},
           h("span", {class: "digits"}, c.code),
-          h("button", {class: "btn primary", onclick: () => copy(c.code, `Copied ${c.code}`)}, "Copy"))));
+          h("button", {class: "btn primary", onclick: e => { copy(c.code, `Copied ${c.code}`); flash(e.currentTarget, "Copied"); }}, "Copy"))));
     } else this.codeSlot.replaceChildren();
     let convs = S.convs;
     if (S.searchHits) convs = convs.filter(x => S.searchHits.includes(x.peer));
@@ -604,6 +654,7 @@ function makeComposer({getTo, onSent, withTo, initialTo}) {
 
 /* ================= Thread ================= */
 const Thread = {
+  cache: new Map(),
   async mount(view, peer) {
     view.dataset.view = "thread";
     this.peer = peer; this.sig = "";
@@ -613,13 +664,17 @@ const Thread = {
     this.box = h("div", {class: "msgs", role: "log", "aria-live": "polite"});
     this.composer = makeComposer({getTo: () => (S.thread && S.thread.reply_to) || peer,
       onSent: () => this.load(true).then(() => this.scrollEnd(true))});
-    view.replaceChildren(h("div", {class: "thread"},
+    const pane = h("div", {class: "thread"},
       h("header", {class: "thread-head"},
-        h("button", {class: "icon-btn", "aria-label": "Back", onclick: () => history.length > 1 ? history.back() : go("/")}, icon("back")),
+        h("button", {class: "icon-btn", "aria-label": "Back", onclick: goBack}, icon("back")),
         h("button", {class: "who", onclick: () => this.menu()}, this.av, h("div", {style: "min-width:0"}, this.title, this.sub)),
         h("button", {class: "icon-btn", "aria-label": "Conversation actions", onclick: () => this.menu()}, icon("more"))),
-      this.box, this.composer.el));
-    S.thread = null;
+      this.box, this.composer.el);
+    view.replaceChildren(pane);
+    swipeBack(pane);
+    this.seen = null;
+    S.thread = this.cache.get(peer) || null;      // show the last copy at once, then refresh
+    if (S.thread) { this.update(); this.scrollEnd(true); }
     await this.load(false);
     this.scrollEnd(true);
   },
@@ -627,7 +682,7 @@ const Thread = {
     try {
       const d = await api("GET", `api/conversations/${encodeURIComponent(this.peer)}/messages`);
       if (currentRoute().peer !== this.peer) return;
-      S.thread = d; S.canSend = d.can_send;
+      S.thread = d; S.canSend = d.can_send; this.cache.set(this.peer, d);
       if (S.online && d.messages.some(m => m.direction === "in" && !m.read)) {
         api("POST", `api/conversations/${encodeURIComponent(this.peer)}/read`).then(r => { S.unread = r.unread; badge(); paintTabs(currentRoute()); }).catch(() => {});
       }
@@ -647,14 +702,18 @@ const Thread = {
     const nearEnd = this.box.scrollHeight - this.box.scrollTop - this.box.clientHeight < 120;
     this.sig = sig;
     const nodes = []; let lastDay = "";
+    const first = !this.seen;
+    if (first) this.seen = new Set();
     for (const m of d.messages) {
+      const fresh = !first && !this.seen.has(m.id);
+      this.seen.add(m.id);
       const day = fmtDay(m.sent_utc);
       if (day !== lastDay) { nodes.push(h("div", {class: "day"}, day)); lastDay = day; }
       const out = m.direction === "out";
       const status = out ? ({queued: "Queued", sending: "Sending…", sent: "Sent", failed: "Not sent"}[m.status] || m.status) : null;
-      nodes.push(h("div", {class: "msg" + (out ? " out" : "") + (m.status === "failed" ? " failed" : "")},
+      nodes.push(h("div", {class: "msg" + (out ? " out" : "") + (m.status === "failed" ? " failed" : "") + (fresh ? " arrive" : "")},
         h("button", {class: "bubble", onclick: () => this.msgActions(m)}, m.text),
-        !out && m.code ? h("button", {class: "copy-code", onclick: () => copy(m.code, `Copied ${m.code}`), "aria-label": `Copy code ${m.code}`},
+        !out && m.code ? h("button", {class: "copy-code", onclick: e => { copy(m.code, `Copied ${m.code}`); flash(e.currentTarget.lastChild, "Copied"); }, "aria-label": `Copy code ${m.code}`},
           h("b", {}, m.code), h("span", {}, "Copy")) : null,
         !m.complete ? h("div", {class: "incomplete"}, "Some parts of this text never arrived.") : null,
         h("div", {class: "meta"}, h("span", {}, fmtClock(m.sent_utc)), status ? h("span", {}, status) : null,
@@ -710,7 +769,7 @@ const Compose = {
       refresh().then(() => go("/c/" + encodeURIComponent(r.peer))); }});
     view.replaceChildren(h("div", {class: "thread"},
       h("header", {class: "thread-head"},
-        h("button", {class: "icon-btn", "aria-label": "Back", onclick: () => history.length > 1 ? history.back() : go("/")}, icon("back")),
+        h("button", {class: "icon-btn", "aria-label": "Back", onclick: goBack}, icon("back")),
         h("div", {class: "who"}, h("div", {class: "t"}, "New message"))),
       h("div", {class: "msgs"}, h("div", {class: "empty", style: "padding-top:32px"},
         h("div", {}, "Include the country code for numbers outside China,"), h("div", {}, "for example +1 for the US."))),
@@ -887,6 +946,57 @@ async function enablePush() {
 }
 async function signOut() { await wipeLocal(); document.getElementById("logout-form").submit(); }
 
+
+/* ================= motion helpers ================= */
+function flash(el, text) {            // brief "Copied" on the button that was tapped
+  if (!el) return;
+  const old = el.textContent; el.textContent = text;
+  setTimeout(() => { if (el.isConnected) el.textContent = old; }, 1500);
+}
+function fitViewport() {              // keep the conversation pinned to the visible area, above the keyboard
+  const vv = window.visualViewport; if (!vv) return;
+  document.documentElement.style.setProperty("--vv-height", vv.height + "px");
+  document.documentElement.style.setProperty("--vv-top", vv.offsetTop + "px");
+}
+if (window.visualViewport) { visualViewport.addEventListener("resize", fitViewport); visualViewport.addEventListener("scroll", fitViewport); fitViewport(); }
+function swipeBack(pane) {            // drag from the left edge to go back, like iOS (Home Screen app only)
+  if (!standalone()) return;
+  let x0 = null, y0 = 0, t0 = 0, dx = 0, dragging = false;
+  const ease = "transform .24s cubic-bezier(.2,.8,.2,1)";
+  pane.addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    if (e.touches.length !== 1 || t.clientX > 24) return;
+    x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); dx = 0; dragging = false;
+  }, {passive: true});
+  pane.addEventListener("touchmove", e => {
+    if (x0 === null) return;
+    const t = e.touches[0]; dx = t.clientX - x0;
+    if (!dragging) {
+      if (Math.abs(t.clientY - y0) > Math.abs(dx) + 4) { x0 = null; return; }
+      if (dx < 10) return;
+      dragging = true;
+    }
+    e.preventDefault();
+    pane.style.transition = "none";
+    pane.style.transform = `translateX(${Math.max(0, dx)}px)`;
+    pane.style.boxShadow = "-10px 0 28px rgba(20,20,19,.14)";
+  }, {passive: false});
+  const end = () => {
+    if (x0 === null) return;
+    x0 = null;
+    if (!dragging) return;
+    const speed = dx / Math.max(1, performance.now() - t0);
+    pane.style.transition = ease;
+    if (dx > innerWidth * 0.35 || speed > 0.6) {
+      pane.style.transform = "translateX(100%)";
+      setTimeout(() => { skipTransition = true; goBack(); }, 220);
+    } else {
+      pane.style.transform = ""; pane.style.boxShadow = "";
+    }
+  };
+  pane.addEventListener("touchend", end); pane.addEventListener("touchcancel", end);
+}
+
 /* ================= sync loop ================= */
 function badge() {
   if (!navigator.setAppBadge) return;
@@ -917,6 +1027,7 @@ if ("serviceWorker" in navigator) {
   });
 }
 paintOffline();
+navFrom = currentRoute();
 render();
 refresh();
 </script>

@@ -1,99 +1,106 @@
-# DJI dongle SMS gateway
+# smsgate: DJI dongle SMS gateway
 
 Receive texts sent to a China Telecom SIM in a **first-gen DJI Cellular Dongle**
-while in the US, and read them in a web inbox. A Raspberry Pi Zero 2 W on home
-Wi-Fi talks to the dongle over USB. **The SIM's internet data is never used.**
+while in the US, and read them in a web inbox. A Raspberry Pi on home Wi-Fi
+talks to the dongle over USB. **The SIM's internet data is never used.**
 
 ```
-China Telecom ──VoLTE roaming──▶ T-Mobile LTE ──▶ DJI dongle ──USB──▶ Pi (Wi-Fi) ──▶ inbox :8080
+China Telecom ──VoLTE roaming──▶ T-Mobile LTE ──▶ DJI dongle ──USB──▶ Pi (Wi-Fi) ──▶ web inbox
 ```
+
+## Install (Raspberry Pi OS Bookworm or newer)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/JackWangCA/dji-sms-gateway/main/install.sh | sudo bash
+sudo smsgate setup
+```
+
+`setup` walks you through:
+1. **Mobile-data safeguards.** It blocks the cellular network drivers, masks
+   ModemManager, and adds NetworkManager ignore rules.
+2. **Inbox password.** Stored only as a hash.
+3. **Web address.** Either open on your home network (`http://<pi>.local:8080`),
+   or behind a reverse proxy on the Pi, with a URL path like `/sms`, so it can
+   share the Pi with other services.
+4. **Optional ntfy push notifications.**
+5. **The dongle.** It's configured automatically if it's plugged in.
+
+Run `sudo smsgate setup` again any time to change settings.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `smsgate status` | Service, dongle, network, VoLTE, storage and data counter |
+| `smsgate texts [-n 10]` | Latest saved texts in the terminal |
+| `sudo smsgate setup` | First-run setup, or change settings |
+| `sudo smsgate passwd` | Change the inbox password (signs everyone out) |
+| `sudo smsgate dongle check\|setup\|revert` | Modem status / apply the working config / restore its original settings |
+| `sudo smsgate update [--check] [--to vX.Y.Z]` | Install the latest release. Keeps settings and texts, and rolls back if the new version doesn't start |
+| `sudo smsgate uninstall [--purge] [--restore-dongle]` | Remove. Settings and texts are kept unless you add `--purge` |
+
+Files: settings in `/etc/smsgate/config.toml`, texts in `/var/lib/smsgate/sms.db`,
+program in `/opt/smsgate/venv`. Logs: `journalctl -u smsgate -f`.
+
+## Running other services on the same Pi
+
+A Pi Zero 2 W (512 MB) runs a handful of light services fine. smsgate uses
+about 25 MB. To share it, choose **"behind a reverse proxy"** in setup and give
+smsgate a path such as `/sms`. For example, with Caddy:
+
+```
+:80 {
+    handle /sms/* { reverse_proxy 127.0.0.1:8080 }
+    handle /other/* { reverse_proxy 127.0.0.1:8081 }
+}
+```
+
+smsgate uses `X-Forwarded-For` for login rate limiting, and marks its cookie
+`Secure` when the proxy sends `X-Forwarded-Proto: https`.
 
 ## How it works
 
 China Telecom delivers roaming texts **only over VoLTE**, since 2G and 3G are
-being shut down. The dongle's Quectel module (QDC507, an EG25-G variant) does
-this when it's configured like so:
+being shut down. `smsgate dongle setup` configures the dongle's Quectel module
+(QDC507, an EG25-G variant):
 
 | Setting | Value | Why |
 |---|---|---|
-| USB identity | `2c7c:0125` (Quectel EC25), `usbnet 0` | Standard AT port. No USB network adapter. |
-| Carrier profile (MBN) | auto-select **off**, `Volte_OpenMkt-Commercial-CMCC` | China Telecom's own profile (`VoLTE_OPNMKT_CT`, auto-picked from the SIM) won't join networks abroad. `ROW_Generic_3GPP` joins but never signs in to VoLTE. |
+| USB identity | `2c7c:0125` (Quectel EC25), `usbnet 0` | Standard AT port. No USB network adapter. Works from factory DJI mode (`2ca3:4006`) too. |
+| Carrier profile (MBN) | auto-select **off**, `Volte_OpenMkt-Commercial-CMCC` | China Telecom's own profile (`VoLTE_OPNMKT_CT`) won't join networks abroad. `ROW_Generic_3GPP` joins but never signs in to VoLTE. |
 | IMS | on (`AT+QCFG="ims",1`) | VoLTE. |
 | APN, slots 1 and 2 | `ims` | Reaches only the carrier's VoLTE system, **never the internet**. |
 | Text storage | SIM (`AT+CPMS="SM","SM","SM"`) | 40 slots. The dongle's own storage holds only 23 under this profile. |
 
-`dongle_setup.py` applies all of this. Each step is skipped if it's already set.
+The gateway saves each text to SQLite **before** deleting it from the dongle,
+so storage never fills. It joins multi-part texts even when parts arrive across
+polls, and saves incomplete ones with a note after 15 minutes. It also checks
+every minute that both APNs are still `ims`, and fixes them if not.
 
-### Mobile data safeguards
+### Mobile data
 
-- Both APN slots are `ims`: the modem has no internet APN to connect with. The
-  gateway re-checks every minute and puts them back if anything changes them.
-- `install.sh` blocks the Linux cellular network drivers (`qmi_wwan`, `cdc_mbim`),
-  masks ModemManager, and tells NetworkManager to ignore modem interfaces. The Pi
-  has no cellular network interface at all.
-- Expect a small amount of VoLTE signaling (tens of KB a day) on the `ims` APN.
-  Your China Telecom account needs the international data-roaming permission
-  turned on for VoLTE roaming. That's China Telecom's requirement. The `ims`
-  APN is what keeps internet traffic off the dongle.
+- The modem has no internet APN, the Pi has no cellular network interface
+  (its drivers are blocked), and ModemManager is masked.
+- Expect a small amount of VoLTE signaling, tens of KB a day, on the `ims`
+  APN. China Telecom requires the international data-roaming permission on
+  the account for VoLTE roaming.
 
-## Files
+## Development (macOS or Linux)
 
-| File | What it is |
-|---|---|
-| `smsgate.py` | The service: polls the modem, saves texts to SQLite, then deletes them from the dongle. Joins multi-part texts, guards the APNs, serves the inbox. |
-| `inbox.html` | Mobile inbox. Verification codes get one-tap copy buttons. Add it to your iPhone Home Screen. |
-| `modem.py` | AT-command layer (serial on the Pi, pyusb on a Mac) and SMS PDU decoder. |
-| `dongle_setup.py` | One-time modem setup, with `--check` (read-only) and `--revert`. |
-| `install.sh` | Pi installer: data safeguards, udev name `/dev/dongle-at`, systemd service, password. |
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[usb]"
+.venv/bin/smsgate --config dev.toml dongle check     # modem.port = "usb" on macOS
+.venv/bin/smsgate --config dev.toml serve
+```
 
-Everything uses the Python standard library on the Pi. `python3-usb` is only
-needed by `dongle_setup.py` for a dongle still in factory DJI mode.
-
-## Setup on the Pi
-
-1. Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager. In its
-   settings, set the hostname to `smsgate`, turn on SSH, and enter your Wi-Fi.
-2. Copy this folder to the Pi and install:
-   ```bash
-   scp -r dji-sms-gateway smsgate.local:
-   ssh smsgate.local
-   cd dji-sms-gateway && sudo ./install.sh      # prints the inbox password
-   ```
-3. Plug in the dongle (micro-USB OTG → USB-C **data** cable, 5 V 2.5 A supply),
-   then run the one-time setup:
-   ```bash
-   sudo python3 /opt/smsgate/dongle_setup.py
-   ```
-   It works from factory DJI mode or from an already-converted dongle. It
-   reboots the module if needed and waits for "registered (roaming)" and
-   VoLTE `"ims",1,1` (2–3 minutes).
-4. Start the gateway: `sudo systemctl start smsgate`
-5. Open `http://smsgate.local:8080` on your phone (any user name, plus the
-   password from step 2).
-
-## Day to day
-
-- Status and settings: `sudo systemctl stop smsgate; sudo python3 /opt/smsgate/dongle_setup.py --check; sudo systemctl start smsgate`
-- Logs: `journalctl -u smsgate -f`
-- Database: `/var/lib/smsgate/sms.db` (`sqlite3 … "select * from messages"`)
-- Password and options: `/etc/smsgate.env`, then `sudo systemctl restart smsgate`
+Releases: bump `__version__` in `src/smsgate/__init__.py`, then tag `vX.Y.Z`
+and create a GitHub release. `smsgate update` installs the latest release.
 
 ## Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
-| `CEREG 0,0` (not trying) | China Telecom profile loaded. Re-run `dongle_setup.py`. |
-| Registered but `"ims",1,0` and no texts | VoLTE not signed in. Check the profile is the CMCC one and both APNs are `ims`. Check data roaming permission is on for the China Telecom account. |
-| Long texts cut off | Storage filled before the gateway read it. The gateway deletes as it saves; parts that never arrive are saved with a note after 15 min. |
-| Red blinking light | Searching / no service. Green = registered. |
-
-## Undo
-
-`sudo python3 /opt/smsgate/dongle_setup.py --revert` restores the settings
-backed up on the first run (`/var/lib/smsgate/dongle_backup.json`). The
-dongle's settings from before any of this work (2026-12-20) are profile
-auto-select on, IMS off, APN slot 1 `CTNET`, and usbnet 0.
-
-## Planned
-
-Tailscale Funnel for a stable HTTPS address, and iPhone web push to replace ntfy.
+| Red blinking light, `CEREG 0,0` | No service. Usually the China Telecom profile got loaded: `sudo smsgate dongle setup`. |
+| Registered but VoLTE not signed in, no texts | Check `smsgate dongle check`: profile must be the CMCC one, and both APNs `ims`. Data-roaming permission must be on for the China Telecom account. |
+| Long texts cut off | Parts that never arrived. They're saved with a note after 15 minutes. |
+| `smsgate status` says not responding | `journalctl -u smsgate -e` |

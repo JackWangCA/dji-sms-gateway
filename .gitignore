@@ -4,3 +4,6 @@ __pycache__/
 *.db-journal
 dongle_backup.json
 .venv/
+build/
+*.egg-info/
+dist/

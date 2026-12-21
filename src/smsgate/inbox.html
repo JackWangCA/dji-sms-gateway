@@ -24,6 +24,8 @@
   header { position: sticky; top: 0; background: var(--bg); padding: 14px 16px 10px;
            border-bottom: 1px solid var(--line); z-index: 1; }
   h1 { font-size: 20px; margin: 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  button.link { background: none; border: 0; color: var(--accent); font-size: 15px; padding: 8px 0 8px 12px; cursor: pointer; }
   #status { font-size: 13px; color: var(--muted); margin-top: 2px; }
   #status .ok { color: var(--ok); } #status .warn { color: var(--warn); }
   main { max-width: 680px; margin: 0 auto; padding: 12px; }
@@ -44,7 +46,8 @@
 </head>
 <body>
 <header>
-  <h1>SMS inbox</h1>
+  <div class="top"><h1>SMS inbox</h1>
+    <form method="post" action="logout"><button class="link" type="submit">Sign out</button></form></div>
   <div id="status">Connecting…</div>
 </header>
 <main id="list"><div class="empty">Loading…</div></main>
@@ -105,7 +108,8 @@ function render() {
 
 async function refresh() {
   try {
-    const r = await fetch("/api/messages?after=" + lastId, {cache: "no-store"});
+    const r = await fetch("api/messages?after=" + lastId, {cache: "no-store"});
+    if (r.status === 401) { location.href = "login"; return; }
     if (r.ok) {
       const fresh = await r.json();
       if (fresh.length) {
@@ -116,7 +120,7 @@ async function refresh() {
       } else if (firstLoad) render();
       firstLoad = false;
     }
-    const s = await (await fetch("/api/status", {cache: "no-store"})).json();
+    const s = await (await fetch("api/status", {cache: "no-store"})).json();
     const parts = [];
     if (s.error || !s.modem) parts.push('<span class="warn">Dongle not connected</span>');
     else {

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smsgate"
+dynamic = ["version"]
+description = "Receive texts on a DJI Cellular Dongle (Quectel) via a Raspberry Pi, with no mobile data"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# Only needed off Linux (macOS testing) or for a dongle still in factory DJI mode.
+usb = ["pyusb", "libusb-package"]
+
+[project.scripts]
+smsgate = "smsgate.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/JackWangCA/dji-sms-gateway"
+
+[tool.setuptools.dynamic]
+version = { attr = "smsgate.__version__" }
+
+[tool.setuptools.package-data]
+smsgate = ["*.html"]

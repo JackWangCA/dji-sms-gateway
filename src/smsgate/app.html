@@ -689,6 +689,10 @@ const Thread = {
     view.replaceChildren(pane);
     this.seen = null;
     S.thread = this.cache.get(peer) || null;      // show the last copy at once, then refresh
+    if (!S.thread) {
+      const saved = await cachedJSON(`api/conversations/${encodeURIComponent(peer)}/messages`);
+      if (saved && this.peer === peer && !S.thread) S.thread = saved;
+    }
     if (S.thread) { this.update(); this.scrollEnd(true); }
     await this.load(false);
     this.scrollEnd(true);
@@ -987,8 +991,10 @@ function badge() {
   (S.unread ? navigator.setAppBadge(S.unread) : navigator.clearAppBadge()).catch(() => {});
 }
 let refreshing = false;
+let refreshAgain = false;
 async function refresh() {
-  if (refreshing) return; refreshing = true;
+  if (refreshing) { refreshAgain = true; return; }   // a change during a refresh gets its own refresh
+  refreshing = true;
   try {
     const d = await api("GET", "api/conversations");
     S.convs = d.conversations; S.unread = d.unread; S.code = d.latest_code; S.brief = d.status;
@@ -1000,9 +1006,52 @@ async function refresh() {
   } catch {} finally { refreshing = false; }
   if (S.online && !S.status) api("GET", "api/status").then(s => { S.status = s; render(true); }).catch(() => {});
   render(true);
+  if (S.online) prefetchThreads();
+  if (refreshAgain) { refreshAgain = false; refresh(); }
 }
-setInterval(() => { if (!document.hidden) refresh(); }, 5000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+
+/* Read a saved API answer straight from this phone's cache (no network, no offline banner). */
+async function cachedJSON(path) {
+  try {
+    const hit = await (await caches.open("smsgate-data")).match(new URL(path, document.baseURI).href);
+    return hit ? await hit.json() : null;
+  } catch { return null; }
+}
+
+/* Keep the most recent conversations loaded so they open instantly. */
+const prefetched = new Map();
+let prefetching = false;
+async function prefetchThreads() {
+  if (prefetching) return; prefetching = true;
+  try {
+    for (const cv of S.convs.slice(0, 8)) {
+      if (prefetched.get(cv.peer) === cv.last_at || document.hidden) continue;
+      const d = await api("GET", `api/conversations/${encodeURIComponent(cv.peer)}/messages`);
+      Thread.cache.set(cv.peer, d); prefetched.set(cv.peer, cv.last_at);
+    }
+  } catch {} finally { prefetching = false; }
+}
+
+/* Live updates: the Pi holds this request open and answers the moment something changes. */
+let feedVersion = -1, watching = false;
+async function watch() {
+  if (watching) return; watching = true;
+  while (!document.hidden) {
+    try {
+      const res = await fetch(`api/wait?since=${feedVersion}`, {credentials: "same-origin", cache: "no-store"});
+      if (res.status === 401) { await wipeLocal(); location.replace("login"); return; }
+      if (!res.ok) throw new Error(String(res.status));
+      const {version} = await res.json();
+      if (version !== feedVersion) { feedVersion = version; await refresh(); }
+    } catch {
+      await refresh();               // shows the offline banner if the Pi is unreachable
+      await sleep(5000);
+    }
+  }
+  watching = false;
+}
+setInterval(() => { if (!document.hidden && currentRoute().name === "status") Status.load(); }, 30000);  // signal etc.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refresh(); watch(); } });
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("sw.js", {scope: "./"}).catch(() => {});
@@ -1014,7 +1063,13 @@ localStorage.removeItem("nativeSwipeBack");   // from v0.4.1's custom swipe
 paintOffline();
 navFrom = currentRoute();
 render();
-refresh();
+cachedJSON("api/conversations").then(d => {     // paint the saved inbox at once; the network fills in fresh data
+  if (d && !S.convs.length) {
+    S.convs = d.conversations; S.unread = d.unread;
+    S.code = d.latest_code && Date.now() - Date.parse(d.latest_code.at) < 15 * 60e3 ? d.latest_code : null;   // codes expire
+    render(true);
+  }
+}).finally(() => { refresh(); watch(); });
 </script>
 </body>
 </html>

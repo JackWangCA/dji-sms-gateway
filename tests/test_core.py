@@ -169,5 +169,37 @@ class TestStore(unittest.TestCase):
             ST.Store(path)                                         # migrating twice is harmless
 
 
+class TestLiveUpdates(unittest.TestCase):
+    def fake_gateway(self):
+        import threading, types
+        from smsgate.server import Gateway
+        g = types.SimpleNamespace(stop=threading.Event(), wake=threading.Event(),
+                                  version=0, changed=threading.Condition())
+        for name in ("bump", "wait_change", "wait_for_sms"):
+            setattr(g, name, getattr(Gateway, name).__get__(g))
+        return g
+
+    def test_wakes_on_new_text_notice(self):
+        import time
+        class Port:
+            def __init__(self): self.chunks = [b"", b"\r\n+CM", b'TI: "SM",3\r\n']
+            def read(self, timeout):
+                time.sleep(0.01)
+                return self.chunks.pop(0) if self.chunks else b""
+        g = self.fake_gateway()
+        m = type("M", (), {"port": Port()})()
+        t = time.time(); g.wait_for_sms(m, 30)
+        self.assertLess(time.time() - t, 2)                 # split notice still wakes it, well before 30 s
+
+    def test_change_feed(self):
+        import threading, time
+        g = self.fake_gateway()
+        self.assertEqual(g.wait_change(-1, 5), 0)          # unknown version: answers at once
+        threading.Timer(0.2, g.bump).start()
+        t = time.time(); v = g.wait_change(0, 5)
+        self.assertEqual(v, 1); self.assertLess(time.time() - t, 2)
+        t = time.time(); self.assertEqual(g.wait_change(1, 0.3), 1); self.assertGreaterEqual(time.time() - t, 0.25)
+
+
 if __name__ == "__main__":
     unittest.main()

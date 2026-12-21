@@ -51,6 +51,9 @@ Open the address from setup in Safari on your iPhone, sign in, then
   counter, and a failed text can be retried. By default there's no limit on how
   many texts you can send. You can set an hourly cap in the app's Settings.
   Carriers may charge for texts sent while roaming.
+- **Fast:** the app opens from the copy saved on the phone and refreshes in the
+  background. Recent conversations are preloaded. A new text reaches the app
+  about a second after the dongle gets it.
 - **Status:** network, signal, VoLTE, SIM storage, data counter, and gateway stats.
 - **Works offline:** the app opens without a connection and shows the texts
   saved on the phone. It says clearly that the Pi can't be reached, so the

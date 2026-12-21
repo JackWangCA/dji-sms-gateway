@@ -26,6 +26,9 @@ class Gateway:
         self.fails = {}
         self.stop = threading.Event()
         self.wake = threading.Event()
+        self.version = 0                       # bumped on any change the app should show
+        self.changed = threading.Condition()
+        self._last_brief = None
         self.push = None
         if P.available():
             key = os.path.join(os.path.dirname(os.path.abspath(cfg["storage"]["db"])), "vapid_private.pem")
@@ -52,6 +55,40 @@ class Gateway:
             return max(0, int(v))
         except (TypeError, ValueError):
             return 0
+
+    # ------------------------------------------------------------ change feed (app long-polls this)
+    def bump(self):
+        with self.changed:
+            self.version += 1
+            self.changed.notify_all()
+
+    def wait_change(self, since, timeout):
+        with self.changed:
+            self.changed.wait_for(lambda: self.version != since or self.stop.is_set(), timeout)
+            return self.version
+
+    def _bump_if_status_changed(self):
+        b = self.brief_status()
+        key = (b["modem"], b["registered"], b["volte"], b["error"])
+        if key != self._last_brief:
+            self._last_brief = key
+            self.bump()
+
+    def wait_for_sms(self, m, seconds):
+        """Sleep up to `seconds`, but return at once when the modem announces a new text
+        (+CMTI, enabled by AT+CNMI=2,1) or when something is queued to send."""
+        end, buf = time.time() + seconds, b""
+        while not self.stop.is_set() and not self.wake.is_set():
+            left = end - time.time()
+            if left <= 0:
+                break
+            chunk = m.port.read(min(0.5, left))
+            if chunk:
+                buf = (buf + chunk)[-256:]
+                if b"+CMTI" in buf or b"+CMT:" in buf:
+                    time.sleep(0.3)            # let the rest of the notice (and other parts) land
+                    break
+        self.wake.clear()
 
     # ------------------------------------------------------------ status
     def status_snapshot(self):
@@ -168,9 +205,11 @@ class Gateway:
                 for length, pdu in M.encode_submit(msg["sender"], msg["text"]):
                     m.send_pdu(length, pdu)
                 self.store.set_status(msg["id"], "sent")
+                self.bump()
                 log.info("sent text to %s", msg["sender"])
             except (M.ATError, ValueError) as e:
                 self.store.set_status(msg["id"], "failed", str(e)[:200])
+                self.bump()
                 log.warning("send to %s failed: %s", msg["sender"], e)
 
     def poll_once(self, m):
@@ -211,6 +250,8 @@ class Gateway:
         for row in new:
             log.info("new text from %s", row["sender"])
             self.notify(row)
+        if new:
+            self.bump()
 
     def modem_loop(self):
         m, last_health = None, 0
@@ -240,6 +281,7 @@ class Gateway:
                 with self.lock:
                     self.status["last_poll"] = now_utc()
                     self.status.pop("error", None)
+                self._bump_if_status_changed()
             except Exception as e:
                 log.warning("modem error: %s", e)
                 with self.lock:
@@ -247,10 +289,10 @@ class Gateway:
                 if m:
                     m.close()
                 m = None
+                self._bump_if_status_changed()
                 self.stop.wait(10)
                 continue
-            self.wake.wait(poll)
-            self.wake.clear()
+            self.wait_for_sms(m, poll)
         if m:
             m.close()
 

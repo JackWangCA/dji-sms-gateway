@@ -1,4 +1,5 @@
 """HTTP layer: login, JSON API, installable web app (manifest, icons, service worker)."""
+import gzip
 import html
 import http.server
 import json
@@ -55,6 +56,8 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 {error}<button type="submit">Sign in</button></form>
 <p class="foot">smsgate __VERSION__</p></main></body></html>"""
 
+COMPRESSIBLE = {"text/html", "text/javascript", "application/json", "application/manifest+json", "text/plain"}
+
 SW_JS = r"""// smsgate service worker: offline cache + notifications
 const VERSION = "__VERSION__";
 const SHELL = "smsgate-shell-" + VERSION;
@@ -93,24 +96,28 @@ self.addEventListener("fetch", e => {
   const path = rel(url);
   if (path === null) return;
 
-  // The app page: network first, fall back to the last good copy.
+  // The app page: open instantly from the saved copy and refresh that copy in the background.
+  // (A new app version clears the old copy on activation, so updates still show up right away.)
   if (req.mode === "navigate" && (path === "" || path === "index.html")) {
     e.respondWith((async () => {
-      try {
-        const res = await fetch(req);
+      const cached = await fromCache(SHELL, "./");
+      const network = fetch(req).then(async res => {
         if (res.ok && !res.redirected && (res.headers.get("Content-Type") || "").includes("text/html")
             && res.headers.get("X-Smsgate-Page") === "app") {
-          (await caches.open(SHELL)).put("./", res.clone());
+          await (await caches.open(SHELL)).put("./", res.clone());
         }
         return res;
-      } catch {
-        return (await fromCache(SHELL, "./")) ||
-          new Response("<h1 style='font-family:system-ui'>Offline</h1><p style='font-family:system-ui'>Can't reach your Pi, and this phone has no saved copy yet.</p>",
-                       {headers: {"Content-Type": "text/html; charset=utf-8"}});
+      });
+      if (cached) { e.waitUntil(network.catch(() => {})); return cached; }
+      try { return await network; }
+      catch {
+        return new Response("<h1 style='font-family:system-ui'>Offline</h1><p style='font-family:system-ui'>Can't reach your Pi, and this phone has no saved copy yet.</p>",
+                            {headers: {"Content-Type": "text/html; charset=utf-8"}});
       }
     })());
     return;
   }
+  if (path === "api/wait") return;      // live change feed: never cached
   // Data: network first; remember the last good answer for offline use.
   if (path.startsWith("api/") && !path.startsWith("api/push")) {
     e.respondWith((async () => {
@@ -228,8 +235,15 @@ def make_handler(gw):
 
         def send(self, code, body=b"", ctype="application/json; charset=utf-8", headers=None):
             data = body if isinstance(body, bytes) else body.encode()
+            gz = (len(data) > 1024 and ctype.split(";")[0] in COMPRESSIBLE
+                  and "gzip" in self.headers.get("Accept-Encoding", ""))
+            if gz:
+                data = gzip.compress(data, 6)
             self.send_response(code)
             self.send_header("Content-Type", ctype)
+            if gz:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
@@ -331,6 +345,8 @@ def make_handler(gw):
                         if m == method and match:
                             args = [urllib.parse.unquote(g) for g in match.groups()]
                             result = fn(self, gw, *args)
+                            if method != "GET":
+                                gw.bump()                # let other open devices refresh now
                             if result is not None:       # None = route already sent its response
                                 self.json(result)
                             return
@@ -454,6 +470,17 @@ def api_send(h, gw):
     gw.wake.set()
     from .store import peer_key
     return {"ok": True, "id": mid, "peer": peer_key(to), "parts": parts}
+
+
+@route("GET", r"api/wait")
+def api_wait(h, gw):
+    """Long poll: answers as soon as anything changes (or after ~20 s) with the change counter."""
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(h.path).query)
+    try:
+        since = int(q.get("since", ["-1"])[0])
+    except ValueError:
+        since = -1
+    return {"version": gw.wait_change(since, 20)}
 
 
 @route("GET", r"api/status")
